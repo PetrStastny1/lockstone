@@ -55,7 +55,7 @@ async function firstLock(level: Full): Promise<number> {
   return level.solution.length
 }
 const pickJourney = async () => {
-  for (const l of full.filter((x) => x.mode === 'journey' && x.opt <= 24 && (x.targets?.length ?? 0) >= 2).slice(15)) if ((await firstLock(l)) <= 9) return l
+  for (const l of full.filter((x) => x.mode === 'journey' && x.opt <= 24 && (x.targets?.length ?? 0) >= 2 && journeyIds.indexOf(x.id) >= 15)) if ((await firstLock(l)) <= 7) return l
   throw new Error('no journey level for the video')
 }
 const pickDocks = async () => {
@@ -64,7 +64,6 @@ const pickDocks = async () => {
 }
 const jl = await pickJourney()
 const dl = await pickDocks()
-const allCleared = [...journeyIds, ...docksIds]
 
 async function openDock(page: Page, id: string): Promise<void> {
   await page.locator('[data-action="levels"]').first().click()
@@ -84,10 +83,10 @@ const scripts: { name: string; viewport: { width: number; height: number }; touc
     cover: `${covers}/cover-1920x1080.png`,
     save: save([...before(journeyIds, jl.id), ...docksIds.filter((id) => id !== dl.id)]),
     run: async (page) => {
-      await page.waitForTimeout(500)
+      await page.waitForTimeout(300)
       await page.locator('[data-action="continue"]').click()
       await page.waitForTimeout(400)
-      await solve(page, jl, 210)
+      await solve(page, jl, 190)
       await page.waitForTimeout(1900)
       await openDock(page, dl.id)
       await solve(page, dl, 230)
@@ -99,18 +98,15 @@ const scripts: { name: string; viewport: { width: number; height: number }; touc
     viewport: { width: 1080, height: 1620 },
     touch: true,
     cover: `${covers}/frame-1080x1620.png`,
-    save: save(allCleared.filter((id) => id !== dl.id && id !== jl.id)),
+    save: save([...before(journeyIds, jl.id), ...docksIds.filter((id) => id !== dl.id)]),
     run: async (page) => {
-      await page.waitForTimeout(500)
+      await page.waitForTimeout(300)
+      await page.locator('[data-action="continue"]').click()
+      await page.waitForTimeout(400)
+      await solve(page, jl, 190)
+      await page.waitForTimeout(1700)
       await openDock(page, dl.id)
       await solve(page, dl, 230)
-      await page.waitForTimeout(1900)
-      await page.locator('[data-layer] [data-action="levels"]').first().click()
-      await page.waitForTimeout(300)
-      await page.locator('[data-action="tab"][data-value="journey"]').click()
-      await page.locator(`[data-action="open"][data-id="${jl.id}"]`).click()
-      await page.waitForTimeout(400)
-      await solve(page, jl, 210)
       await page.waitForTimeout(1500)
     },
   },
@@ -121,6 +117,8 @@ for (const s of scripts) {
   rmSync(dir, { recursive: true, force: true })
   const context = await browser.newContext({ viewport: s.viewport, hasTouch: s.touch, isMobile: false, recordVideo: { dir, size: s.viewport } })
   const page = await context.newPage()
+  page.on('pageerror', (e) => console.error('pageerror', String(e)))
+  page.on('console', (m) => m.type() === 'error' && console.error('console', m.text()))
   await page.addInitScript((data) => localStorage.setItem('lockstone.save.v1', data), s.save)
   const started = Date.now()
   await page.goto(base)
