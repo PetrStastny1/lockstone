@@ -1,5 +1,22 @@
 import { expect, test, type Page } from '@playwright/test'
 import levels from '../src/content/levels.json' with { type: 'json' }
+import { DIRS, gapOf, neighbour, parseCells, slide, type Level } from '../src/game/logic/rules.ts'
+import { solve } from '../src/game/logic/solver.ts'
+
+/** The first move along the optimal route that makes the level unwinnable. */
+function firstTrap(level: Level): { prefix: number[]; trap: number } | null {
+  let cells = parseCells(level)
+  for (let k = 0; k < level.solution.length; k++) {
+    const gap = gapOf(cells)
+    for (const d of DIRS) {
+      const from = neighbour(level.w, level.h, gap, d)
+      const next = from < 0 ? null : slide(level, cells, from)
+      if (next && solve(level, next).status === 'stuck') return { prefix: level.solution.slice(0, k), trap: from }
+    }
+    cells = slide(level, cells, level.solution[k])!
+  }
+  return null
+}
 
 type L = { id: string; solution: number[]; opt: number }
 const journey = (levels as L[]).filter((l) => l.id.startsWith('j'))
@@ -93,24 +110,7 @@ test('stuck detection offers undo to the last good move', async ({ page }) => {
   await page.locator('[data-action="continue"]').click()
   await expect(page.locator('[data-name]')).toHaveText('Level 3')
   // Walk the optimal route and find the first move that makes level 3 unwinnable, using the game's own solver.
-  const found = await page.evaluate(async () => {
-    const rules = await import('/src/game/logic/rules.ts')
-    const solver = await import('/src/game/logic/solver.ts')
-    const data = (await import('/src/content/levels.json')).default as never[]
-    const level = data[2] as Parameters<typeof rules.slide>[0] & { solution: number[] }
-    let cells = rules.parseCells(level)
-    for (let k = 0; k < level.solution.length; k++) {
-      const gap = rules.gapOf(cells)
-      for (const d of rules.DIRS) {
-        const from = rules.neighbour(level.w, level.h, gap, d)
-        if (from < 0) continue
-        const next = rules.slide(level, cells, from)
-        if (next && solver.solve(level, next).status === 'stuck') return { prefix: level.solution.slice(0, k), trap: from }
-      }
-      cells = rules.slide(level, cells, level.solution[k])!
-    }
-    return null
-  })
+  const found = firstTrap(levels[2] as unknown as Level)
   expect(found).not.toBeNull()
   for (const [i, cell] of found!.prefix.entries()) {
     await page.locator(`.tile[data-cell="${cell}"]`).click()
