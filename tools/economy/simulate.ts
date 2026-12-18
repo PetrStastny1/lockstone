@@ -16,13 +16,20 @@ export function simulate(p: Profile, levels = 195, seed = 1) {
   let streak = 0
   let wished = 0
   let hints = 0
+  let free = 0
+  let freeLeft = 0
   const at: Record<number, number> = {}
   for (let n = 1; n <= levels; n++) {
+    // One free hint per chapter (15 levels), see src/game/logic/assist.ts.
+    if ((n - 1) % 15 === 0) freeLeft = 1
     const r = rng()
     const stars = r < p.stars[0] ? 1 : r < p.stars[0] + p.stars[1] ? 2 : 3
     if (rng() < p.hintWish) {
       wished++
-      if (coins >= HINT_PRICE) {
+      if (freeLeft > 0) {
+        freeLeft--
+        free++
+      } else if (coins >= HINT_PRICE) {
         coins -= HINT_PRICE
         hints++
       }
@@ -36,14 +43,14 @@ export function simulate(p: Profile, levels = 195, seed = 1) {
     }
     if ([15, 50, 100, 150, 195].includes(n)) at[n] = coins
   }
-  return { at, hints, wished }
+  return { at, hints, free, wished }
 }
 
 const collection = FINISHES.reduce((n, f) => n + f.price, 0) + THEMES.reduce((n, t) => n + t.price, 0)
 console.log(`hint ${HINT_PRICE}, level max ${FIRST_CLEAR_COINS + 3 * COINS_PER_STAR}, whole collection ${collection} coins`)
-console.log('| profile | coins after 15 | 50 | 100 | 150 | 195 (no purchases) | hints bought / wanted |')
+console.log('| profile | coins after 15 | 50 | 100 | 150 | 195 (no purchases) | hints free + bought / wanted |')
 console.log('|---|---|---|---|---|---|---|')
 for (const p of PROFILES) {
   const s = simulate(p)
-  console.log(`| ${p.name} | ${s.at[15]} | ${s.at[50]} | ${s.at[100]} | ${s.at[150]} | ${s.at[195]} | ${s.hints} / ${s.wished} |`)
+  console.log(`| ${p.name} | ${s.at[15]} | ${s.at[50]} | ${s.at[100]} | ${s.at[150]} | ${s.at[195]} | ${s.free} + ${s.hints} / ${s.wished} |`)
 }

@@ -53,3 +53,11 @@ test('a version 1 save migrates to version 2 and keeps stars, coins and finishes
   const v2 = parseProgress(JSON.stringify({ ...p, themes: ['atelier', 'noir', 'neon'], theme: 'noir', prompted: ['walnut', 'nope'] }))
   assert.deepEqual([v2.themes, v2.theme, v2.prompted], [['atelier', 'noir'], 'noir', ['walnut']])
 })
+
+test('used free hints are kept; saves without the field or with junk start with every free hint unused', () => {
+  const p = { ...freshProgress(), freeHints: ['journey-2', 'docks-1'] }
+  assert.deepEqual(parseProgress(JSON.stringify(p)).freeHints, ['journey-2', 'docks-1'])
+  const { freeHints: _drop, ...old } = p
+  assert.deepEqual(parseProgress(JSON.stringify(old)).freeHints, [])
+  assert.deepEqual(parseProgress(JSON.stringify({ ...p, freeHints: ['journey-2', 'x', 7, 'journey-2'] })).freeHints, ['journey-2'])
+})

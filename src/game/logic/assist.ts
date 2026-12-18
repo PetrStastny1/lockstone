@@ -1,0 +1,63 @@
+// Help rules: when a dead end is announced, what undo costs, and what a hint shows. Pure, no DOM.
+// Chapter 1 (of either mode) is forgiving: the dead end shows at once and undo is free. From chapter 2 on, and in
+// the daily puzzle (chapter 0), a dead end shows only after STUCK_GRACE more moves or when the player asks (Hint),
+// and undone moves still count for stars, so the order decision costs something without blocking anyone.
+import { HINT_PRICE } from './progress.ts'
+import { colourOf, lockedMask, slide, type Cells, type Level } from './rules.ts'
+
+/** Board moves after the move that made the level unwinnable before the dead end is announced (chapter 2+). */
+export const STUCK_GRACE = 3
+/** Price of a hint per remaining move when the whole rest of the level is shorter than a hint is worth. */
+export const HINT_PRICE_PER_MOVE = 10
+
+export const forgiving = (level: Pick<Level, 'chapter'>): boolean => level.chapter === 1
+
+/** Should the dead-end banner show now? `deadMoves` = moves on the board when the level became unwinnable. */
+export function stuckVisible(level: Pick<Level, 'chapter'>, movesNow: number, deadMoves: number, asked: boolean): boolean {
+  return asked || forgiving(level) || movesNow - deadMoves >= STUCK_GRACE
+}
+
+/** Moves the undo adds to the star count: nothing in forgiving chapters, else every slide taken back. */
+export function undoCost(level: Pick<Level, 'chapter'>, slidesTakenBack: number): number {
+  return forgiving(level) ? 0 : Math.max(0, slidesTakenBack)
+}
+
+/** One free hint per chapter of Journey and Docks; the daily puzzle has none. */
+export function freeHintKey(level: Pick<Level, 'mode' | 'chapter'>): string | null {
+  return level.chapter > 0 ? `${level.mode}-${level.chapter}` : null
+}
+
+/** Coins a hint costs when `remaining` moves finish the level: full price, or less near the end. */
+export function hintPrice(remaining: number): number {
+  return Math.min(HINT_PRICE, Math.max(1, remaining) * HINT_PRICE_PER_MOVE)
+}
+
+export interface HintPlan {
+  /** Slides up to and including the one that makes the next lock. */
+  steps: number[]
+  /** Colours in the order they lock along the solver's route (Journey: every cargo left; Docks: the next locks). */
+  order: number[]
+}
+
+/** Splits a solver route into the path to the next lock and the delivery order of the whole route. */
+export function hintPlan(level: Level, cells: Cells, path: readonly number[]): HintPlan {
+  let cur = cells
+  let locked = lockedMask(level, cur)
+  let cut = -1
+  const order: number[] = []
+  for (let i = 0; i < path.length; i++) {
+    const next = slide(level, cur, path[i])
+    if (!next) break
+    const after = lockedMask(level, next)
+    for (let c = 0; c < after.length; c++) {
+      if (after[c] && !locked[c]) {
+        order.push(colourOf(next[c]))
+        if (cut < 0) cut = i
+      }
+    }
+    cur = next
+    locked = after
+  }
+  const steps = path.slice(0, cut < 0 ? path.length : cut + 1)
+  return { steps, order: level.mode === 'docks' ? order.slice(0, 4) : order }
+}

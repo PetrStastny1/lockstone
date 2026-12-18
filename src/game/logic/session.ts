@@ -10,6 +10,8 @@ export interface Snapshot {
 export interface Session extends Snapshot {
   level: Level
   history: Snapshot[]
+  /** Slides taken back by undo that still count for stars (chapter 2 on, see assist.ts). */
+  wasted: number
 }
 
 /** One tile sliding one cell; `locks` when it locks on arrival. */
@@ -27,7 +29,7 @@ export function startSession(level: Level): Session {
   cells.forEach((v, i) => {
     ids[i] = v === GAP || v === WALL ? -1 : next++
   })
-  return { level, cells, ids, moves: 0, history: [] }
+  return { level, cells, ids, moves: 0, history: [], wasted: 0 }
 }
 
 /** Applies a whole action (one or more slides). Returns null and changes nothing when any slide is illegal. */
@@ -57,18 +59,27 @@ export function act(session: Session, slides: readonly number[]): { session: Ses
   return { session: { ...session, cells, ids, moves: session.moves + slides.length, history }, steps }
 }
 
-export function undo(session: Session): Session | null {
+/** Takes back the last action. `costly`: the slides taken back still count for stars. */
+export function undo(session: Session, costly = false): Session | null {
   const last = session.history.at(-1)
   if (!last) return null
-  return { ...session, ...last, history: session.history.slice(0, -1) }
+  const wasted = session.wasted + (costly ? session.moves - last.moves : 0)
+  return { ...session, ...last, history: session.history.slice(0, -1), wasted }
 }
 
-/** Rewinds to the history entry at `index` (0 = the start). */
-export function rewindTo(session: Session, index: number): Session {
+/** Rewinds to the history entry at `index` (0 = the start). `costly` as for undo. */
+export function rewindTo(session: Session, index: number, costly = false): Session {
   const snap = session.history[index]
   if (!snap) return session
-  return { ...session, ...snap, history: session.history.slice(0, index) }
+  const wasted = session.wasted + (costly ? session.moves - snap.moves : 0)
+  return { ...session, ...snap, history: session.history.slice(0, index), wasted }
 }
+
+/** Moves the stars are measured on: moves on the board plus undone moves that still count. */
+export const starMoves = (session: Session): number => session.moves + session.wasted
+
+/** Moves on the board after `depth` actions of the current line. */
+export const movesAt = (session: Session, depth: number): number => (depth < session.history.length ? session.history[depth].moves : session.moves)
 
 export function progressOf(session: Session): { done: number; total: number } {
   const locked = lockedMask(session.level, session.cells)

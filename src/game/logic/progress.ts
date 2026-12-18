@@ -54,6 +54,8 @@ export interface Progress {
   prompted: FinishId[]
   themes: ThemeId[]
   theme: ThemeId
+  /** Chapters whose free hint was used (`journey-3`, `docks-1`; see assist.ts). */
+  freeHints: string[]
   daily: { last: string | null; streak: number; best: number }
   settings: Settings
 }
@@ -69,6 +71,7 @@ export function freshProgress(): Progress {
     prompted: [],
     themes: ['atelier'],
     theme: 'atelier',
+    freeHints: [],
     daily: { last: null, streak: 0, best: 0 },
     settings: { sound: true, vibration: true, lang: null },
   }
@@ -125,6 +128,13 @@ export function liveStreak(progress: Progress, today: string): number {
 export function spend(progress: Progress, amount: number): Progress | null {
   return progress.coins >= amount ? { ...progress, coins: progress.coins - amount } : null
 }
+
+/** Marks the chapter's free hint as used. */
+export function useFreeHint(progress: Progress, key: string): Progress {
+  return progress.freeHints.includes(key) ? progress : { ...progress, freeHints: [...progress.freeHints, key] }
+}
+
+export const hasFreeHint = (progress: Progress, key: string | null): boolean => key !== null && !progress.freeHints.includes(key)
 
 export function addCoins(progress: Progress, amount: number): Progress {
   return { ...progress, coins: progress.coins + amount }

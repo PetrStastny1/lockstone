@@ -16,7 +16,7 @@ const count = (v: unknown, fallback: number) => (typeof v === 'number' && Number
 /**
  * Accepts only well-formed fields from stored JSON; anything else falls back to a fresh value.
  * Version 1 (before the critic fixes) migrates to 2: the new fields start empty and every earned star, coin and
- * finish is kept.
+ * finish is kept. `freeHints` was added to version 2 later; saves without it start with every free hint unused.
  */
 export function parseProgress(raw: string | null): Progress {
   const fresh = freshProgress()
@@ -40,6 +40,7 @@ export function parseProgress(raw: string | null): Progress {
   const themes = Array.isArray(data.themes) ? data.themes.filter((id): id is ThemeId => typeof id === 'string' && themeIds.has(id)) : []
   if (!themes.includes('atelier')) themes.unshift('atelier')
   const theme = typeof data.theme === 'string' && themes.includes(data.theme as ThemeId) ? (data.theme as ThemeId) : 'atelier'
+  const freeHints = Array.isArray(data.freeHints) ? [...new Set(data.freeHints.filter((k): k is string => typeof k === 'string' && /^(journey|docks)-\d{1,2}$/.test(k)))] : []
   const daily = isObject(data.daily) ? data.daily : {}
   const settings = isObject(data.settings) ? data.settings : {}
   return {
@@ -52,6 +53,7 @@ export function parseProgress(raw: string | null): Progress {
     prompted: data.version === 1 ? ownedSet.filter((id) => id !== 'ivory') : prompted,
     themes: [...new Set(themes)],
     theme,
+    freeHints,
     daily: {
       last: typeof daily.last === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(daily.last) ? daily.last : null,
       streak: count(daily.streak, 0),
