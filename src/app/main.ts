@@ -77,7 +77,8 @@ interface Play {
   done: boolean
   tip: string | null
   reward: Reward | null
-  doubled: boolean
+  /** The double-coins offer of this result: one claim, locked while its ad runs. */
+  doubling: 'open' | 'pending' | 'claimed'
 }
 
 const app = document.querySelector<HTMLElement>('#app')!
@@ -274,7 +275,7 @@ function openLevel(track: Track, list: readonly Level[], index: number): void {
     }
   }
   const session = startSession(level)
-  play = { track, list, index, level, session, board, checks: ['solved'], locks: [false], deadFrom: null, warned: false, failed: 0, hint: [], order: [], started: false, done: false, tip: tipFor(track, level, index), reward: null, doubled: false }
+  play = { track, list, index, level, session, board, checks: ['solved'], locks: [false], deadFrom: null, warned: false, failed: 0, hint: [], order: [], started: false, done: false, tip: tipFor(track, level, index), reward: null, doubling: 'open' }
   board.load(session, progress.finish, portrait)
   renderHud()
   renderTip()
@@ -651,13 +652,19 @@ async function nextLevel(): Promise<void> {
 
 async function doubleCoins(): Promise<void> {
   const p = play
-  if (!p?.reward || p.doubled) return
+  if (!p?.reward || p.doubling !== 'open') return
+  // Taken before the ad: a second tap while it runs must not claim the same result again.
+  p.doubling = 'pending'
+  const button = document.querySelector<HTMLButtonElement>('[data-action="double"]')
+  if (button) button.disabled = true
   const watched = await platform.rewarded(adHooks)
   if (!watched) {
+    p.doubling = 'open'
+    if (button) button.disabled = false
     showToast(t('noVideo'))
     return
   }
-  p.doubled = true
+  p.doubling = 'claimed'
   progress = addCoins(progress, p.reward.coins)
   persist()
   updateCoins(true)
