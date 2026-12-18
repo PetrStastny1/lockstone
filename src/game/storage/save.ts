@@ -13,10 +13,33 @@ const themeIds = new Set<string>(THEMES.map((f) => f.id))
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const count = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback)
 
+/** Journey levels in the old separate list (`j1`..`j150`). */
+const OLD_JOURNEY = 150
+/** Clearing this Journey level opened the old Docks list. */
+const OLD_DOCKS_UNLOCK = 8
+const OLD_DOCKS = 45
+
+/**
+ * What a version 1/2 save had open in the old separate lists, minus what is cleared (a cleared level always stays
+ * open): the first level of each list, the level after each cleared one, and dock 1 once Journey level 8 was cleared.
+ * Level ids did not change when Docks were woven into the Journey, so stars and bests carry over as they are.
+ */
+export function oldUnlocks(stars: Progress['stars']): string[] {
+  const cleared = (id: string) => (stars[id] ?? 0) > 0
+  const open: string[] = ['j1']
+  for (let n = 1; n < OLD_JOURNEY; n++) if (cleared(`j${n}`)) open.push(`j${n + 1}`)
+  if (cleared(`j${OLD_DOCKS_UNLOCK}`)) open.push('d1')
+  for (let n = 1; n < OLD_DOCKS; n++) if (cleared(`d${n}`)) open.push(`d${n + 1}`)
+  return open.filter((id) => !cleared(id))
+}
+
 /**
  * Accepts only well-formed fields from stored JSON; anything else falls back to a fresh value.
- * Version 1 (before the critic fixes) migrates to 2: the new fields start empty and every earned star, coin and
- * finish is kept. `freeHints` was added to version 2 later; saves without it start with every free hint unused.
+ * Version 1 (before the critic fixes) migrates: the new fields start empty and every earned star, coin and finish is
+ * kept. `freeHints` was added to version 2 later; saves without it start with every free hint unused.
+ * Version 2 -> 3 (Docks woven into the Journey as one campaign): stars and bests stay (same ids), what was open stays
+ * open (`opened`), and a used free hint of Journey chapter N is the used hint of campaign chapter N (the chapters
+ * keep their Journey levels; a used Docks hint is dropped, so nobody loses a free hint).
  */
 export function parseProgress(raw: string | null): Progress {
   const fresh = freshProgress()
@@ -27,7 +50,7 @@ export function parseProgress(raw: string | null): Progress {
   } catch {
     return fresh
   }
-  if (!isObject(data) || (data.version !== 1 && data.version !== 2)) return fresh
+  if (!isObject(data) || (data.version !== 1 && data.version !== 2 && data.version !== 3)) return fresh
   const stars: Progress['stars'] = {}
   if (isObject(data.stars)) for (const [id, s] of Object.entries(data.stars)) if (s === 1 || s === 2 || s === 3) stars[id] = s
   const best: Progress['best'] = {}
@@ -40,11 +63,23 @@ export function parseProgress(raw: string | null): Progress {
   const themes = Array.isArray(data.themes) ? data.themes.filter((id): id is ThemeId => typeof id === 'string' && themeIds.has(id)) : []
   if (!themes.includes('atelier')) themes.unshift('atelier')
   const theme = typeof data.theme === 'string' && themes.includes(data.theme as ThemeId) ? (data.theme as ThemeId) : 'atelier'
-  const freeHints = Array.isArray(data.freeHints) ? [...new Set(data.freeHints.filter((k): k is string => typeof k === 'string' && /^(journey|docks)-\d{1,2}$/.test(k)))] : []
+  const hintKeys = Array.isArray(data.freeHints) ? data.freeHints.filter((k): k is string => typeof k === 'string') : []
+  const freeHints = [
+    ...new Set(
+      data.version === 3
+        ? hintKeys.filter((k) => /^chapter-\d{1,2}$/.test(k))
+        : hintKeys.filter((k) => /^journey-\d{1,2}$/.test(k)).map((k) => k.replace('journey-', 'chapter-')),
+    ),
+  ]
+  const levelId = /^[jd]\d{1,3}$/
+  const opened =
+    data.version === 3
+      ? Array.isArray(data.opened) ? [...new Set(data.opened.filter((id): id is string => typeof id === 'string' && levelId.test(id)))] : []
+      : oldUnlocks(stars)
   const daily = isObject(data.daily) ? data.daily : {}
   const settings = isObject(data.settings) ? data.settings : {}
   return {
-    version: 2,
+    version: 3,
     coins: count(data.coins, fresh.coins),
     stars,
     best,
@@ -54,6 +89,7 @@ export function parseProgress(raw: string | null): Progress {
     themes: [...new Set(themes)],
     theme,
     freeHints,
+    opened,
     daily: {
       last: typeof daily.last === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(daily.last) ? daily.last : null,
       streak: count(daily.streak, 0),

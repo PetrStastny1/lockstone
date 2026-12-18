@@ -31,9 +31,6 @@ export const COINS_PER_STAR = 3
 export const DAILY_COINS = 25
 export const DAILY_STREAK_BONUS = 5
 export const DAILY_STREAK_MAX = 25
-/** Docks open early so the first session meets them (about five minutes in). */
-export const DOCKS_UNLOCK = 'j8'
-export const DOCKS_UNLOCK_LEVEL = 8
 export const DAILY_UNLOCK = 'j5'
 
 export interface Settings {
@@ -44,7 +41,7 @@ export interface Settings {
 }
 
 export interface Progress {
-  version: 2
+  version: 3
   coins: number
   stars: Record<string, 1 | 2 | 3>
   best: Record<string, number>
@@ -54,15 +51,20 @@ export interface Progress {
   prompted: FinishId[]
   themes: ThemeId[]
   theme: ThemeId
-  /** Chapters whose free hint was used (`journey-3`, `docks-1`; see assist.ts). */
+  /** Chapters whose free hint was used (`chapter-3`; see assist.ts). */
   freeHints: string[]
+  /**
+   * Levels open regardless of order: what a version 2 save had unlocked in the old separate Journey and Docks lists
+   * (see save.ts), so merging the two into one campaign never locks a level the player could already play.
+   */
+  opened: string[]
   daily: { last: string | null; streak: number; best: number }
   settings: Settings
 }
 
 export function freshProgress(): Progress {
   return {
-    version: 2,
+    version: 3,
     coins: START_COINS,
     stars: {},
     best: {},
@@ -72,6 +74,7 @@ export function freshProgress(): Progress {
     themes: ['atelier'],
     theme: 'atelier',
     freeHints: [],
+    opened: [],
     daily: { last: null, streak: 0, best: 0 },
     settings: { sound: true, vibration: true, lang: null },
   }
@@ -176,29 +179,44 @@ export function nextFinish(progress: Progress): { id: FinishId; price: number } 
 
 export const isCleared = (progress: Progress, id: string): boolean => (progress.stars[id] ?? 0) > 0
 
-/** Levels open in order: the first, and each one after a cleared level. */
+/**
+ * Levels open in order: the first, each one after a cleared level, every cleared level, and the levels a migrated
+ * save had open before the campaign was merged (`opened`).
+ */
 export function isUnlocked(progress: Progress, levels: readonly Level[], index: number): boolean {
-  if (index === 0) return true
+  const level = levels[index]
+  if (!level) return false
+  if (index === 0 || isCleared(progress, level.id) || progress.opened.includes(level.id)) return true
   const prev = levels[index - 1]
   return prev !== undefined && isCleared(progress, prev.id)
 }
 
+/**
+ * The level Continue opens: the first open, uncleared level after the furthest cleared one (a migrated player goes
+ * on from where they were, not from a woven-in dock they never had), else the first open uncleared level, else the last.
+ */
+export function continueIndex(progress: Progress, levels: readonly Level[]): number {
+  let last = -1
+  levels.forEach((l, i) => {
+    if (isCleared(progress, l.id)) last = i
+  })
+  const open = (i: number) => !isCleared(progress, levels[i].id) && isUnlocked(progress, levels, i)
+  for (let i = last + 1; i < levels.length; i++) if (open(i)) return i
+  for (let i = 0; i < levels.length; i++) if (open(i)) return i
+  return levels.length - 1
+}
+
 export interface Seal {
   chapter: number
-  mode: Level['mode']
   cleared: boolean
   perfect: boolean
 }
 
 export function seals(progress: Progress, levels: readonly Level[]): Seal[] {
-  const groups = new Map<string, Level[]>()
-  for (const l of levels) {
-    const key = `${l.mode}-${l.chapter}`
-    groups.set(key, [...(groups.get(key) ?? []), l])
-  }
+  const groups = new Map<number, Level[]>()
+  for (const l of levels) groups.set(l.chapter, [...(groups.get(l.chapter) ?? []), l])
   return [...groups.values()].map((group) => ({
     chapter: group[0].chapter,
-    mode: group[0].mode,
     cleared: group.every((l) => isCleared(progress, l.id)),
     perfect: group.every((l) => progress.stars[l.id] === 3),
   }))

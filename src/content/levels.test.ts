@@ -5,20 +5,36 @@ import { analyse, solve } from '../game/logic/solver.ts'
 import { laneBends } from '../game/logic/generate.ts'
 import { naiveRuns } from '../game/logic/naive.ts'
 import { parOf, smartPar } from '../game/logic/par.ts'
-import { DOCKS_UNLOCK } from '../game/logic/progress.ts'
+import { FIRST_DOCK_AFTER, weave } from './weave.ts'
 import levels from './levels.json' with { type: 'json' }
 
 const all = levels as Level[]
 const journey = all.filter((l) => l.mode === 'journey')
 const docks = all.filter((l) => l.mode === 'docks')
 
-test('the set ships 150 Journey and 45 Docks levels in chapters of 15', () => {
-  assert.ok(journey.length >= 150)
-  assert.ok(docks.length >= 45)
+test('one campaign of 195 levels: 150 Journey in chapters of 15 (one idea each) with 45 Docks woven in', () => {
+  assert.equal(journey.length, 150)
+  assert.equal(docks.length, 45)
   assert.equal(new Set(all.map((l) => l.id)).size, all.length)
-  for (const list of [journey, docks]) {
-    list.forEach((l, i) => assert.equal(l.chapter, Math.floor(i / 15) + 1, l.id))
-  }
+  journey.forEach((l, i) => assert.equal(l.id, `j${i + 1}`))
+  docks.forEach((l, i) => assert.equal(l.id, `d${i + 1}`))
+  journey.forEach((l, i) => assert.equal(l.chapter, Math.floor(i / 15) + 1, l.id))
+  // Chapters run in order and every Docks level joins the chapter of the Journey level before it.
+  all.forEach((l, i) => i > 0 && assert.ok(l.chapter >= all[i - 1].chapter, l.id))
+  all.forEach((l, i) => l.mode === 'docks' && assert.equal(l.chapter, all[i - 1].chapter, l.id))
+  assert.deepEqual(weave(journey, docks), all, 'levels.json is the woven order (npm run levels -- merge)')
+})
+
+test('the first dock comes right after the lock rule (level 9), then about every fourth level, and Journey ends it', () => {
+  const at = all.map((l, i) => (l.mode === 'docks' ? i : -1)).filter((i) => i >= 0)
+  assert.equal(all[at[0] - 1].id, `j${FIRST_DOCK_AFTER}`)
+  assert.equal(at[0], FIRST_DOCK_AFTER)
+  for (let k = 1; k < at.length; k++) assert.ok(at[k] - at[k - 1] >= 3 && at[k] - at[k - 1] <= 5, `gap before d${k + 1}`)
+  assert.equal(all[all.length - 1].mode, 'journey')
+  // Every chapter has Docks levels, two-colour docks before three-colour ones.
+  for (let ch = 1; ch <= 10; ch++) assert.ok(all.some((l) => l.chapter === ch && l.mode === 'docks'), `chapter ${ch}`)
+  const colours = docks.map((l) => l.lanes!.length)
+  assert.deepEqual(colours, [...colours].sort())
 })
 
 test('every level is well formed: one gap, nothing starts locked, lanes start on the rim, limits leave room', () => {
@@ -76,11 +92,6 @@ test('stars are reachable with smart moves: par is the naive smart-move player i
     assert.ok(smart.par <= parOf(l), `${l.id}: smart-move optimum ${smart.par} above par ${parOf(l)}`)
   }
   for (const l of docks) assert.equal(parOf(l), l.opt, `${l.id}: in Docks every slide is a smart move, par is the optimum`)
-})
-
-test('Docks open within the first ten Journey levels', () => {
-  const index = journey.findIndex((l) => l.id === DOCKS_UNLOCK)
-  assert.ok(index >= 0 && index < 10)
 })
 
 test('Docks lanes read at a glance: straight runs from an exit in the rim, at most two turns, straight in the first three', () => {

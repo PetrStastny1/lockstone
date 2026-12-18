@@ -7,7 +7,7 @@ import { DIRS, PLAIN, gapOf, locksAt, lockedMask, neighbour, parseCells, play, s
 import { solve } from '../src/game/logic/solver.ts'
 
 const all = levels as unknown as Level[]
-const journeyIds = all.filter((l) => l.mode === 'journey').map((l) => l.id)
+const allIds = all.map((l) => l.id)
 const save = (extra: Record<string, unknown>) =>
   JSON.stringify({ version: 2, coins: 60, stars: {}, best: {}, owned: ['ivory'], finish: 'ivory', prompted: [], themes: ['atelier'], theme: 'atelier', daily: { last: null, streak: 0, best: 0 }, settings: { sound: false, vibration: false, lang: 'en' }, ...extra })
 const cleared = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, 3]))
@@ -53,7 +53,7 @@ test('from chapter 2 a dead end shows only after a few more moves, and undoing i
   const index = all.findIndex((l, i) => l.mode === 'journey' && l.chapter === 2 && i >= 15 && trapAndShuffle(l))
   const level = all[index]
   const found = trapAndShuffle(level)!
-  await seed(page, save({ stars: cleared(journeyIds.slice(0, index)) }))
+  await seed(page, save({ stars: cleared(allIds.slice(0, index)) }))
   await page.locator('[data-action="continue"]').click()
   await expect(page.locator('[data-name]')).toHaveText(`Level ${index + 1}`)
   for (const cell of [...found.prefix, found.trap]) await page.locator(`.tile[data-cell="${cell}"]`).click()
@@ -83,7 +83,7 @@ test('a wrong first lock: Undo to last good move costs the same as Restart (+0)'
   const index = all.findIndex((l, i) => l.mode === 'journey' && l.chapter === 2 && i >= 15 && trapAndShuffle(l)?.prefix.length === 0)
   expect(index).toBeGreaterThan(0)
   const found = trapAndShuffle(all[index])!
-  await seed(page, save({ stars: cleared(journeyIds.slice(0, index)) }))
+  await seed(page, save({ stars: cleared(allIds.slice(0, index)) }))
   await page.locator('[data-action="continue"]').click()
   for (const cell of [found.trap, ...found.shuffle]) await page.locator(`.tile[data-cell="${cell}"]`).click()
   await expect(page.locator('.banner.stuck')).toBeVisible()
@@ -95,7 +95,7 @@ test('a wrong first lock: Undo to last good move costs the same as Restart (+0)'
 test('walled-in cargo: a move that only shakes on a dead line shows the dead end at once', async ({ page }) => {
   const index = all.findIndex((l, i) => l.mode === 'journey' && l.chapter === 2 && i >= 15 && trapAndShuffle(l))
   const found = trapAndShuffle(all[index])!
-  await seed(page, save({ stars: cleared(journeyIds.slice(0, index)) }))
+  await seed(page, save({ stars: cleared(allIds.slice(0, index)) }))
   await page.locator('[data-action="continue"]').click()
   for (const cell of [...found.prefix, found.trap]) await page.locator(`.tile[data-cell="${cell}"]`).click()
   await expect(page.locator('[data-moves]')).toHaveText(String(found.prefix.length + 1))
@@ -110,7 +110,7 @@ test('walled-in cargo: a move that only shakes on a dead line shows the dead end
 test('the hint order chips clear on Restart and on Undo', async ({ page }) => {
   const level = all.find((l) => l.mode === 'journey' && l.chapter === 4)!
   const index = all.indexOf(level)
-  await seed(page, save({ coins: 200, stars: cleared(journeyIds.slice(0, index)), freeHints: ['journey-4'] }))
+  await seed(page, save({ coins: 200, stars: cleared(allIds.slice(0, index)), freeHints: ['journey-4'] }))
   await page.locator('[data-action="continue"]').click()
   await page.locator('[data-action="hint"]').click()
   await expect(page.locator('.banner.order .chip')).toHaveCount(level.targets!.length)
@@ -129,7 +129,7 @@ test('the hint order chips clear on Restart and on Undo', async ({ page }) => {
 test('asking for a hint on a dead line shows the dead end for free', async ({ page }) => {
   const index = all.findIndex((l, i) => l.mode === 'journey' && l.chapter === 2 && i >= 15 && trapAndShuffle(l))
   const found = trapAndShuffle(all[index])!
-  await seed(page, save({ coins: 100, stars: cleared(journeyIds.slice(0, index)) }))
+  await seed(page, save({ coins: 100, stars: cleared(allIds.slice(0, index)) }))
   await page.locator('[data-action="continue"]').click()
   for (const cell of [...found.prefix, found.trap]) await page.locator(`.tile[data-cell="${cell}"]`).click()
   await page.waitForTimeout(600)
@@ -142,7 +142,7 @@ test('asking for a hint on a dead line shows the dead end for free', async ({ pa
 test('a paid hint shows the delivery order and the whole path to the next lock', async ({ page }) => {
   const level = all.find((l) => l.mode === 'journey' && l.chapter === 4)!
   const index = all.indexOf(level)
-  await seed(page, save({ coins: 120, stars: cleared(journeyIds.slice(0, index)), freeHints: ['journey-4'] }))
+  await seed(page, save({ coins: 120, stars: cleared(allIds.slice(0, index)), freeHints: ['journey-4'] }))
   await page.locator('[data-action="continue"]').click()
   await page.locator('[data-action="hint"]').click()
   await expect(page.locator('.banner.order .chip')).toHaveCount(level.targets!.length)
@@ -160,7 +160,7 @@ test('a paid hint shows the delivery order and the whole path to the next lock',
 
 test('1440×900: the HUD and the controls sit next to the tray', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await seed(page, save({ stars: cleared(journeyIds.slice(0, 3)) }))
+  await seed(page, save({ stars: cleared(allIds.slice(0, 3)) }))
   await page.locator('[data-action="continue"]').click()
   await page.waitForTimeout(400)
   const tray = (await page.locator('.tray').boundingBox())!
@@ -173,7 +173,7 @@ test('1440×900: the HUD and the controls sit next to the tray', async ({ page }
 })
 
 test('the daily result offers the Journey and the time to the next puzzle; the title shows the countdown', async ({ page }) => {
-  await seed(page, save({ stars: cleared(journeyIds.slice(0, 6)) }))
+  await seed(page, save({ stars: cleared(allIds.slice(0, 6)) }))
   await page.locator('[data-action="daily"]').click()
   await expect(page.locator('[data-kicker]')).toHaveText('Daily puzzle')
   const { solution } = dailyLevel(dayKey(Date.now()))

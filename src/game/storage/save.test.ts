@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { freshProgress } from '../logic/progress.ts'
-import { SAVE_KEY, loadProgress, parseProgress, saveProgress, type KeyValueStore } from './save.ts'
+import { continueIndex, freshProgress, isUnlocked } from '../logic/progress.ts'
+import type { Level } from '../logic/rules.ts'
+import levels from '../../content/levels.json' with { type: 'json' }
+
+const LEVELS = levels as Level[]
+import { SAVE_KEY, loadProgress, oldUnlocks, parseProgress, saveProgress, type KeyValueStore } from './save.ts'
 
 const memory = (): KeyValueStore & { data: Map<string, string> } => {
   const data = new Map<string, string>()
@@ -44,7 +48,7 @@ test('a store that throws (private mode, quota) never breaks the game', () => {
 test('a version 1 save migrates to version 2 and keeps stars, coins and finishes', () => {
   const v1 = { version: 1, coins: 415, stars: { j1: 3, j2: 2 }, best: { j1: 1 }, owned: ['ivory', 'slate'], finish: 'slate', daily: { last: '2026-12-17', streak: 2, best: 4 }, settings: { sound: false, vibration: true, lang: 'cs' } }
   const p = parseProgress(JSON.stringify(v1))
-  assert.equal(p.version, 2)
+  assert.equal(p.version, 3)
   assert.deepEqual([p.coins, p.stars, p.best, p.owned, p.finish], [415, { j1: 3, j2: 2 }, { j1: 1 }, ['ivory', 'slate'], 'slate'])
   assert.deepEqual(p.daily, { last: '2026-12-17', streak: 2, best: 4 })
   assert.deepEqual(p.settings, { sound: false, vibration: true, lang: 'cs' })
@@ -55,9 +59,56 @@ test('a version 1 save migrates to version 2 and keeps stars, coins and finishes
 })
 
 test('used free hints are kept; saves without the field or with junk start with every free hint unused', () => {
-  const p = { ...freshProgress(), freeHints: ['journey-2', 'docks-1'] }
-  assert.deepEqual(parseProgress(JSON.stringify(p)).freeHints, ['journey-2', 'docks-1'])
+  const p = { ...freshProgress(), freeHints: ['chapter-2', 'chapter-5'] }
+  assert.deepEqual(parseProgress(JSON.stringify(p)).freeHints, ['chapter-2', 'chapter-5'])
   const { freeHints: _drop, ...old } = p
   assert.deepEqual(parseProgress(JSON.stringify(old)).freeHints, [])
-  assert.deepEqual(parseProgress(JSON.stringify({ ...p, freeHints: ['journey-2', 'x', 7, 'journey-2'] })).freeHints, ['journey-2'])
+  assert.deepEqual(parseProgress(JSON.stringify({ ...p, freeHints: ['chapter-2', 'x', 7, 'chapter-2', 'journey-3'] })).freeHints, ['chapter-2'])
+})
+
+const ids = (prefix: string, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `${prefix}${from + i}`)
+const v2 = (stars: Record<string, number>, extra: Record<string, unknown> = {}) =>
+  JSON.stringify({ version: 2, coins: 300, stars, best: { j3: 7, d2: 9 }, owned: ['ivory'], finish: 'ivory', prompted: [], themes: ['atelier'], theme: 'atelier', freeHints: [], daily: { last: null, streak: 0, best: 0 }, settings: { sound: true, vibration: true, lang: null }, ...extra })
+/** What the old separate lists had open: Journey and Docks each in order, Docks after Journey level 8. */
+const oldOpen = (stars: Record<string, number>) => {
+  const open = new Set<string>()
+  for (let n = 1; n <= 150; n++) if (n === 1 || stars[`j${n - 1}`]) open.add(`j${n}`)
+  for (let n = 1; n <= 45; n++) if ((n === 1 && stars.j8) || stars[`d${n - 1}`]) open.add(`d${n}`)
+  return open
+}
+
+test('version 2 -> 3: stars, bests and coins stay; nothing that was open in Journey or Docks gets locked', () => {
+  const cases: Record<string, number>[] = [
+    {},
+    Object.fromEntries(ids('j', 1, 40).map((id) => [id, 3])),
+    Object.fromEntries([...ids('j', 1, 12), ...ids('d', 1, 30)].map((id, i) => [id, (i % 3) + 1])),
+    Object.fromEntries([...ids('j', 1, 150), ...ids('d', 1, 45)].map((id) => [id, 2])),
+    Object.fromEntries([...ids('j', 1, 8), 'd1', 'd2'].map((id) => [id, 1])),
+  ]
+  for (const stars of cases) {
+    const p = parseProgress(v2(stars))
+    assert.equal(p.version, 3)
+    assert.deepEqual(p.stars, stars)
+    assert.deepEqual([p.coins, p.best], [300, { j3: 7, d2: 9 }])
+    for (const id of oldOpen(stars)) {
+      const index = LEVELS.findIndex((l) => l.id === id)
+      assert.ok(isUnlocked(p, LEVELS, index), `${id} was open before and is locked now`)
+    }
+    // Saved and loaded again, the migrated profile is stable.
+    assert.deepEqual(parseProgress(JSON.stringify(p)), p)
+  }
+})
+
+test('version 2 -> 3: Continue goes on after the furthest cleared level; used Journey free hints keep their chapter', () => {
+  const journeyOnly = parseProgress(v2(Object.fromEntries(ids('j', 1, 40).map((id) => [id, 3]))))
+  const next = LEVELS[continueIndex(journeyOnly, LEVELS)]
+  assert.ok(LEVELS.indexOf(next) > LEVELS.findIndex((l) => l.id === 'j40'), `continues at ${next.id}`)
+  assert.deepEqual(oldUnlocks({ j1: 3, j2: 3, j8: 1 }), ['j3', 'd1', 'j9'].sort((a, b) => (a < b ? -1 : 1)).filter(Boolean).length ? ['j3', 'j9', 'd1'] : [])
+  const hints = parseProgress(v2({}, { freeHints: ['journey-2', 'docks-1', 'journey-7'] }))
+  assert.deepEqual(hints.freeHints, ['chapter-2', 'chapter-7'])
+})
+
+test('a version 3 save keeps only well-formed opened level ids', () => {
+  const p = parseProgress(JSON.stringify({ ...freshProgress(), opened: ['j41', 'd11', 'j41', 'x', 3, 'chapter-1'] }))
+  assert.deepEqual(p.opened, ['j41', 'd11'])
 })

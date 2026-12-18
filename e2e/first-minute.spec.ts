@@ -148,21 +148,46 @@ async function seed(page: Page, data: string): Promise<void> {
 
 async function openById(page: Page, id: string): Promise<void> {
   await page.locator('[data-action="levels"]').click()
-  await page.locator(`[data-action="tab"][data-value="${id.startsWith('d') ? 'docks' : 'journey'}"]`).click()
   await page.locator(`[data-action="open"][data-id="${id}"]`).click()
 }
 
-test('clearing level 8 offers the new Docks mode, and the first dock has straight lanes', async ({ page }) => {
+test('Docks are part of the campaign: level 9 is the first dock with its one-line tip, no separate mode anywhere', async ({ page }) => {
   await seed(page, save({ stars: cleared(journeyIds.slice(0, 7)) }))
+  await expect(page.locator('[data-action="docks"]')).toHaveCount(0)
   await page.locator('[data-action="continue"]').click()
   await expect(page.locator('[data-name]')).toHaveText('Level 8')
   await solveByTaps(page, all.find((l) => l.id === 'j8')! as unknown as L)
   const sheet = page.locator('[data-layer] .sheet')
-  await expect(sheet.locator('[data-action="docks"]')).toBeFocused()
+  await expect(sheet.locator('[data-action="next"]')).toBeFocused()
+  await expect(sheet.locator('[data-action="docks"]')).toHaveCount(0)
   await page.keyboard.press('Enter')
-  await expect(page.locator('[data-name]')).toHaveText('Dock 1')
+  await expect(page.locator('[data-name]')).toHaveText('Level 9')
+  await expect(page.locator('.tip')).toContainText('Fill each coloured lane from its exit')
   await expect(page.locator('.exit')).toHaveCount(2)
   await expect(page.locator('.lanes')).toHaveCount(0)
+  // The level map is one list: the dock sits inline with its colour marker, no tabs.
+  await page.locator('[data-action="pause"]').click()
+  await page.locator('[data-layer] [data-action="levels"]').click()
+  await expect(page.locator('[data-action="tab"]')).toHaveCount(0)
+  const dock = page.locator('[data-action="open"][data-id="d1"]')
+  await expect(dock).toHaveText(/^9/)
+  await expect(dock.locator('.dockmark i')).toHaveCount(2)
+  await expect(dock).toHaveAttribute('aria-label', 'Level 9 · Docks')
+})
+
+test('a version 2 save with Journey and Docks progress keeps every star and every open level', async ({ page }) => {
+  const stars = cleared([...journeyIds.slice(0, 40), ...docksIds.slice(0, 20)])
+  await seed(page, save({ stars, freeHints: ['journey-2'] }))
+  const saved = await page.evaluate(() => (window as unknown as { __lockstone: { progress: () => { version: number; stars: object; opened: string[] } } }).__lockstone.progress())
+  expect(saved.version).toBe(3)
+  expect(saved.stars).toEqual(stars)
+  // Continue goes on after the furthest cleared level, not back to an early dock.
+  const at = all.findIndex((l) => l.id === 'j40')
+  const label = await page.locator('[data-action="continue"]').textContent()
+  expect(Number(label!.match(/Level (\d+)/)![1])).toBeGreaterThan(at + 1)
+  await page.locator('[data-action="levels"]').click()
+  for (const id of ['j41', 'd21', 'j1', 'd1', 'd20']) await expect(page.locator(`[data-action="open"][data-id="${id}"]`)).toBeEnabled()
+  await expect(page.locator('.lvlbtn.locked').first()).toBeVisible()
 })
 
 test('the "ready to collect" prompt shows once, not after every level', async ({ page }) => {

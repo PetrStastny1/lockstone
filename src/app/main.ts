@@ -1,12 +1,10 @@
 import '../styles/main.css'
-import { DOCKS, JOURNEY } from '../content/index.ts'
+import { LEVELS } from '../content/index.ts'
 import { Haptics, Sound } from '../game/feedback/audio.ts'
 import { followOrder, forgiving, freeHintKey, hintPlan, hintPrice, newLocks, stuckVisible, undoCost } from '../game/logic/assist.ts'
 import { dayKey } from '../game/logic/daily.ts'
 import {
   DAILY_UNLOCK,
-  DOCKS_UNLOCK,
-  DOCKS_UNLOCK_LEVEL,
   FINISHES,
   HINT_PRICE,
   THEMES,
@@ -17,6 +15,7 @@ import {
   equipTheme,
   completeDaily,
   completeLevel,
+  continueIndex,
   equipFinish,
   hasFreeHint,
   isCleared,
@@ -43,7 +42,6 @@ import {
   confirmSheet,
   hintSheet,
   levelsScreen,
-  nextLabel,
   outOfMovesSheet,
   pauseSheet,
   playScreen,
@@ -53,7 +51,8 @@ import {
   toast,
 } from '../ui/screens.ts'
 
-type Track = 'journey' | 'docks' | 'daily'
+/** The campaign (Journey with the Docks levels woven in) or today's daily puzzle. */
+type Track = 'campaign' | 'daily'
 interface Play {
   track: Track
   list: readonly Level[]
@@ -90,7 +89,6 @@ const haptics = new Haptics()
 const solver = new SolverClient()
 let play: Play | null = null
 let screen: 'title' | 'levels' | 'collection' | 'play' = 'title'
-let levelsTab: 'journey' | 'docks' = 'journey'
 let demoToken = 0
 let demoView: BoardView | null = null
 let portrait = window.innerHeight > window.innerWidth
@@ -100,7 +98,6 @@ const CONFIRM_ABOVE = 200
 const today = () => dayKey(Date.now())
 /** Whole hours (at least 1) until the next daily puzzle at 00:00 UTC. */
 const hoursToNextDaily = () => Math.max(1, Math.ceil((86_400_000 - (Date.now() % 86_400_000)) / 3_600_000))
-const docksOpen = () => isCleared(progress, DOCKS_UNLOCK)
 const dailyOpen = () => isCleared(progress, DAILY_UNLOCK)
 
 function persist(): void {
@@ -157,10 +154,10 @@ function openSheet(html: string): void {
 // ---------- title ----------
 
 function nextJourney(): { index: number; label: string; sub: string } {
-  const { index } = nextLabel(progress, JOURNEY)
-  const level = JOURNEY[index]
+  const index = continueIndex(progress, LEVELS)
+  const level = LEVELS[index]
   const fresh = Object.keys(progress.stars).length === 0
-  return { index, label: fresh ? t('play') : t('continue'), sub: `${t('levelN', { n: index + 1 })} · ${t(`chapter.journey.${level.chapter}`)}` }
+  return { index, label: fresh ? t('play') : t('continue'), sub: `${t('levelN', { n: index + 1 })} · ${t(`chapter.${level.chapter}`)}` }
 }
 
 function showTitle(): void {
@@ -174,7 +171,6 @@ function showTitle(): void {
     dailyOpen: dailyOpen(),
     dailySolved: progress.daily.last === today(),
     dailyLabel: progress.daily.last === today() ? t('solvedToday', { h: hoursToNextDaily() }) : streak > 0 ? t('streakDays', { n: streak }) : t('streakNone'),
-    docksOpen: docksOpen(),
   })
   void runDemo()
 }
@@ -184,7 +180,7 @@ async function runDemo(): Promise<void> {
   const token = ++demoToken
   const host = app.querySelector<HTMLElement>('[data-demo]')
   if (!host) return
-  const level = JOURNEY[3] ?? JOURNEY[0]
+  const level = LEVELS[3] ?? LEVELS[0]
   host.replaceChildren()
   const view = new BoardView(host, null)
   demoView = view
@@ -218,7 +214,7 @@ function leavePlay(): void {
 
 function kickerFor(track: Track, level: Level, index: number): { kicker: string; chapter?: string; name: string } {
   if (track === 'daily') return { kicker: t('dailyTitle'), name: new Date(`${today()}T12:00:00Z`).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'short' }) }
-  return { kicker: t(`chapter.${level.mode}.${level.chapter}`), chapter: t('chapterN', { n: level.chapter }), name: t(track === 'docks' ? 'dockN' : 'levelN', { n: index + 1 }) }
+  return { kicker: t(`chapter.${level.chapter}`), chapter: t('chapterN', { n: level.chapter }), name: t('levelN', { n: index + 1 }) }
 }
 
 /** "Chapter N · " is dropped on narrow screens by CSS, so the chapter name is never cut. */
@@ -227,19 +223,22 @@ function kickerHtml(label: { kicker: string; chapter?: string }): string {
 }
 
 function tipFor(track: Track, level: Level, index: number): string | null {
-  if (track === 'docks' && index === 0) return 'tipDocks'
-  if (track === 'docks' && index === 1) return 'tipDocksNext'
+  if (track !== 'campaign') return null
+  const before = LEVELS.slice(0, index)
+  // The colour-exit rule is introduced in the tray where it first appears, then the next-slot rule once.
+  if (level.mode === 'docks') {
+    const docksBefore = before.filter((l) => l.mode === 'docks').length
+    return docksBefore === 0 ? 'tipDocks' : docksBefore === 1 ? 'tipDocksNext' : null
+  }
   // The first tray where dead ends show late and undo costs (assist.ts) says so once.
-  if (track === 'docks' && level.chapter === 2 && DOCKS[index - 1]?.chapter === 1) return 'tipCost'
-  if (track !== 'journey') return null
-  if (level.chapter === 2 && JOURNEY[index - 1]?.chapter === 1) return 'tipCost'
+  if (level.chapter === 2 && LEVELS[index - 1]?.chapter === 1) return 'tipCost'
   if (index === 0) return 'tipTap'
   if (index === 1) return 'tipSwipe'
   if (index === 2) return 'tipLock'
   if (index === 3) return 'tipOrder'
   const hasRails = (l: Level) => /[-|]/.test(l.rows.join(''))
-  if (hasRails(level) && !JOURNEY.slice(0, index).some(hasRails)) return 'tipRails'
-  if (level.limit && !JOURNEY.slice(0, index).some((l) => l.limit)) return 'tipLimit'
+  if (hasRails(level) && !before.some(hasRails)) return 'tipRails'
+  if (level.limit && !before.some((l) => l.limit)) return 'tipLimit'
   return null
 }
 
@@ -268,7 +267,7 @@ function openLevel(track: Track, list: readonly Level[], index: number): void {
   board.load(session, progress.finish, portrait)
   renderHud()
   renderTip()
-  if (track === 'journey' && index === 0) board.showFinger(level.solution[0])
+  if (track === 'campaign' && index === 0) board.showFinger(level.solution[0])
 }
 
 const sidePanels = window.matchMedia('(orientation: landscape) and (min-width: 640px)')
@@ -596,11 +595,9 @@ function onWin(): void {
   const prompt = collectPrompt(progress)
   progress = prompt.progress
   persist()
-  // Clearing the unlock level offers the new mode right away, until the first dock is cleared.
-  const offerDocks = p.track === 'journey' && p.level.id === DOCKS_UNLOCK && !isCleared(progress, DOCKS[0].id)
   setTimeout(() => {
     if (play !== p) return
-    openSheet(resultSheet({ reward, moves: starMoves(p.session), par: parOf(p.level), daily: daily && { ...daily, hours: hoursToNextDaily(), journeyLevel: nextJourney().index + 1 }, progress, prompt: prompt.finish, offerDocks, canDouble: platform.adsEnabled && reward.coins > 0, hasNext: p.index + 1 < p.list.length }))
+    openSheet(resultSheet({ reward, moves: starMoves(p.session), par: parOf(p.level), daily: daily && { ...daily, hours: hoursToNextDaily(), journeyLevel: nextJourney().index + 1 }, progress, prompt: prompt.finish, canDouble: platform.adsEnabled && reward.coins > 0, hasNext: p.index + 1 < p.list.length }))
     updateCoins(reward.coins > 0)
     if (reward.coins > 0) setTimeout(() => sound.play('coin'), 650)
     for (let k = 0; k < reward.stars; k++) setTimeout(() => sound.play('star', k), 360 + k * 160)
@@ -612,11 +609,11 @@ async function nextLevel(): Promise<void> {
   if (!p) return
   const next = p.index + 1
   if (next >= p.list.length) {
-    showLevels(p.track === 'docks' ? 'docks' : 'journey')
+    showLevels()
     return
   }
   // Midgame ads only between levels, never in the first minutes (the platform also enforces its own gap).
-  if (p.track === 'journey' && next >= 4) await platform.midgame(adHooks)
+  if (p.track === 'campaign' && next >= 4) await platform.midgame(adHooks)
   openLevel(p.track, p.list, next)
 }
 
@@ -647,20 +644,19 @@ async function openDaily(): Promise<void> {
 
 // ---------- lists ----------
 
-function showLevels(tab: 'journey' | 'docks' = levelsTab): void {
+function showLevels(): void {
   leavePlay()
   screen = 'levels'
-  levelsTab = tab === 'docks' && !docksOpen() ? 'journey' : tab
-  const list = levelsTab === 'journey' ? JOURNEY : DOCKS
-  const current = list.find((l) => !isCleared(progress, l.id))?.id ?? ''
-  app.innerHTML = levelsScreen(progress, list, levelsTab, docksOpen(), current)
+  const next = LEVELS[continueIndex(progress, LEVELS)]
+  const current = isCleared(progress, next.id) ? '' : next.id
+  app.innerHTML = levelsScreen(progress, LEVELS, current)
   app.querySelector('.lvlbtn.current')?.scrollIntoView({ block: 'center' })
 }
 
 function showCollection(): void {
   leavePlay()
   screen = 'collection'
-  app.innerHTML = collectionScreen(progress, JOURNEY, DOCKS)
+  app.innerHTML = collectionScreen(progress, LEVELS)
 }
 
 function setSetting(key: string, value: string): void {
@@ -698,20 +694,14 @@ app.addEventListener('click', (event) => {
   switch (action) {
     case 'continue': {
       const n = nextJourney()
-      openLevel('journey', JOURNEY, n.index)
+      openLevel('campaign', LEVELS, n.index)
       break
     }
     case 'daily': void openDaily(); break
-    case 'docks':
-      if (!docksOpen()) showToast(t('unlockAt', { n: DOCKS_UNLOCK_LEVEL }))
-      else openLevel('docks', DOCKS, Math.max(0, DOCKS.findIndex((l) => !isCleared(progress, l.id))))
-      break
-    case 'levels': showLevels(play?.track === 'docks' ? 'docks' : levelsTab); break
-    case 'tab': showLevels(value as 'journey' | 'docks'); break
+    case 'levels': showLevels(); break
     case 'open': {
-      const list = id?.startsWith('d') ? DOCKS : JOURNEY
-      const index = list.findIndex((l) => l.id === id)
-      if (index >= 0 && isUnlocked(progress, list, index)) openLevel(id?.startsWith('d') ? 'docks' : 'journey', list, index)
+      const index = LEVELS.findIndex((l) => l.id === id)
+      if (index >= 0 && isUnlocked(progress, LEVELS, index)) openLevel('campaign', LEVELS, index)
       break
     }
     case 'collection': showCollection(); break

@@ -1,6 +1,6 @@
 // Screen and sheet markup. Buttons carry data-action; the app controller handles them.
 import { chaptersOf } from '../content/index.ts'
-import { DOCKS_UNLOCK_LEVEL, FINISHES, HINT_PRICE, THEMES, isCleared, isUnlocked, nextFinish, seals, totalStars, type FinishId, type Progress, type Reward } from '../game/logic/progress.ts'
+import { FINISHES, HINT_PRICE, THEMES, isUnlocked, nextFinish, seals, totalStars, type FinishId, type Progress, type Reward } from '../game/logic/progress.ts'
 import type { Level } from '../game/logic/rules.ts'
 import { t } from '../i18n/index.ts'
 import { icon } from './icons.ts'
@@ -20,7 +20,6 @@ export interface TitleModel {
   dailyLabel: string
   /** Today's puzzle is solved: the tile shows a check and the countdown. */
   dailySolved: boolean
-  docksOpen: boolean
 }
 
 export function titleScreen(m: TitleModel): string {
@@ -41,7 +40,6 @@ export function titleScreen(m: TitleModel): string {
       <button class="btn primary" data-action="continue">${icon('play')}<span class="label"><span>${m.next.label}</span><span class="sub">${m.next.sub}</span></span></button>
       <div class="row">
         <button class="tilebtn${m.dailyOpen ? '' : ' locked'}" data-action="daily">${icon('calendar')}<span>${t('daily')}</span><small>${m.dailyOpen ? `${icon(m.dailySolved ? 'check' : 'flame', 'sm')} ${m.dailyLabel}` : `${icon('lock', 'sm')} ${t('unlockAt', { n: 5 })}`}</small></button>
-        <button class="tilebtn${m.docksOpen ? '' : ' locked'}" data-action="docks">${icon('ship')}<span>${t('docks')}</span><small>${m.docksOpen ? t('chapterN', { n: 1 }) : `${icon('lock', 'sm')} ${t('unlockAt', { n: DOCKS_UNLOCK_LEVEL })}`}</small></button>
         <button class="tilebtn" data-action="levels">${icon('layout-grid')}<span>${t('levels')}</span><small>${totalStars(m.progress)} ★</small></button>
       </div>
     </nav>
@@ -99,8 +97,6 @@ export interface ResultModel {
   progress: Progress
   /** Finish announced as ready to collect (once per finish). */
   prompt: FinishId | null
-  /** The new Docks mode is offered as the primary action. */
-  offerDocks: boolean
   canDouble: boolean
   hasNext: boolean
 }
@@ -121,12 +117,11 @@ export function resultSheet(m: ResultModel): string {
   const line = `<div class="result-line">${t('movesOf', { moves: m.moves, opt: m.par })}${badge}</div>`
   const streak = m.daily ? `<div class="result-line">${icon('flame')} ${t('streakDays', { n: m.daily.streak })} · ${t('comingTomorrow', { h: m.daily.hours })}</div>` : ''
   const coins = m.reward.coins > 0 ? `<div class="result-line">${coin()} ${t('coinsEarned', { n: m.reward.coins })}</div>` : ''
-  const next_ = m.hasNext ? `<button class="btn ${m.offerDocks ? 'ghost' : 'primary'}" data-action="next">${t('next')} ${icon('chevron-right')}</button>` : `<button class="btn primary" data-action="levels">${t('levelsBtn')}</button>`
   const primary = m.daily
     ? `<button class="btn primary" data-action="continue">${icon('play')} ${t('continueLevel', { n: m.daily.journeyLevel })}</button>`
-    : m.offerDocks
-      ? `<p class="newmode">${t('docksNew')}</p><button class="btn primary" data-action="docks">${icon('ship')} ${t('tryDocks')}</button>${next_}`
-      : next_
+    : m.hasNext
+      ? `<button class="btn primary" data-action="next">${t('next')} ${icon('chevron-right')}</button>`
+      : `<button class="btn primary" data-action="levels">${t('levelsBtn')}</button>`
   const double = m.canDouble ? `<button class="btn video" data-action="double">${icon('clapperboard')} ${t('doubleCoins')} (+${m.reward.coins})</button>` : ''
   return sheet(m.daily ? t('wonDaily') : t('won'), `${stars}${line}${streak}${coins}${bar}
     <div class="actions">${primary}${double}
@@ -178,7 +173,11 @@ export function hintSheet(coins: number, adsEnabled: boolean): string {
     </div>`)
 }
 
-export function levelsScreen(progress: Progress, levels: readonly Level[], mode: Level['mode'], docksOpen: boolean, currentId: string): string {
+/** Docks levels sit in the campaign with a small marker: one dot per exit colour. */
+const dockMark = (level: Level) =>
+  level.mode === 'docks' ? `<span class="dockmark" aria-hidden="true">${(level.lanes ?? []).map((_, c) => `<i class="c${c}"></i>`).join('')}</span>` : ''
+
+export function levelsScreen(progress: Progress, levels: readonly Level[], currentId: string): string {
   const chapters = chaptersOf(levels)
   const sealList = seals(progress, levels)
   const body = chapters.map((group, ci) => {
@@ -188,11 +187,13 @@ export function levelsScreen(progress: Progress, levels: readonly Level[], mode:
       const open = isUnlocked(progress, levels, index)
       const n = index + 1
       const s = progress.stars[level.id] ?? 0
+      const dock = level.mode === 'docks'
+      const name = `${t('levelN', { n })}${dock ? ` · ${t('docksLevel')}` : ''}`
       return open
-        ? `<button class="lvlbtn${level.id === currentId ? ' current' : ''}" data-action="open" data-id="${level.id}" aria-label="${t(mode === 'journey' ? 'levelN' : 'dockN', { n })}">${n}${s ? starRow(s) : ''}</button>`
-        : `<button class="lvlbtn locked" disabled aria-label="${t('locked')}">${icon('lock', 'sm')}</button>`
+        ? `<button class="lvlbtn${dock ? ' dock' : ''}${level.id === currentId ? ' current' : ''}" data-action="open" data-id="${level.id}" aria-label="${name}">${dockMark(level)}${n}${s ? starRow(s) : ''}</button>`
+        : `<button class="lvlbtn locked${dock ? ' dock' : ''}" disabled aria-label="${t('locked')}">${dockMark(level)}${icon('lock', 'sm')}</button>`
     })
-    return `<section class="chapter"><h3><small>${t('chapterN', { n: ci + 1 })}</small> ${t(`chapter.${mode}.${ci + 1}`)}<span class="seal ${seal.perfect ? 'perfect' : seal.cleared ? 'cleared' : ''}">${icon(seal.cleared ? 'check' : 'lock')}</span></h3><div class="levelgrid">${buttons.join('')}</div></section>`
+    return `<section class="chapter"><h3><small>${t('chapterN', { n: ci + 1 })}</small> ${t(`chapter.${ci + 1}`)}<span class="seal ${seal.perfect ? 'perfect' : seal.cleared ? 'cleared' : ''}">${icon(seal.cleared ? 'check' : 'lock')}</span></h3><div class="levelgrid">${buttons.join('')}</div></section>`
   })
   return `
   <main class="screen listscreen">
@@ -201,15 +202,11 @@ export function levelsScreen(progress: Progress, levels: readonly Level[], mode:
       <div class="lvl"><span class="lvlname">${t('levels')}</span></div>
       ${coinsPill(progress.coins)}
     </header>
-    <div class="tabs"><span class="seg">
-      <button data-action="tab" data-value="journey" aria-pressed="${mode === 'journey'}">${t('journey')}</button>
-      <button data-action="tab" data-value="docks" aria-pressed="${mode === 'docks'}" ${docksOpen ? '' : 'disabled'}>${docksOpen ? '' : icon('lock', 'sm')} ${t('docks')}</button>
-    </span></div>
     <div class="chapters">${body.join('')}</div>
   </main>`
 }
 
-export function collectionScreen(progress: Progress, journey: readonly Level[], docks: readonly Level[]): string {
+export function collectionScreen(progress: Progress, levels: readonly Level[]): string {
   const finishes = FINISHES.map((f) => {
     const owned = progress.owned.includes(f.id)
     const on = progress.finish === f.id
@@ -230,8 +227,8 @@ export function collectionScreen(progress: Progress, journey: readonly Level[], 
         : `<button class="btn" data-action="buy-theme" data-id="${th.id}" ${progress.coins >= th.price ? '' : 'disabled'}>${coin(true)} ${th.price}</button>`
     return `<div class="finish theme-card${on ? ' on' : ''}"><div class="theme-swatch" data-theme="${th.id}"><div class="board"><i class="sw-tile"></i><i class="sw-gap"></i><i class="sw-tile c0"></i></div></div><b>${t(`theme.${th.id}`)}</b>${action}</div>`
   })
-  const sealCards = [...seals(progress, journey), ...seals(progress, docks)].map(
-    (s) => `<div class="sealcard"><span class="seal ${s.perfect ? 'perfect' : s.cleared ? 'cleared' : ''}">${icon(s.cleared ? (s.mode === 'docks' ? 'ship' : 'check') : 'lock')}</span>${t(`chapter.${s.mode}.${s.chapter}`)}</div>`,
+  const sealCards = seals(progress, levels).map(
+    (s) => `<div class="sealcard"><span class="seal ${s.perfect ? 'perfect' : s.cleared ? 'cleared' : ''}">${icon(s.cleared ? 'check' : 'lock')}</span>${t(`chapter.${s.chapter}`)}</div>`,
   )
   return `
   <main class="screen listscreen">
@@ -250,7 +247,3 @@ export function collectionScreen(progress: Progress, journey: readonly Level[], 
 
 export const toast = (text: string) => `<div class="toast" role="status">${text}</div>`
 
-export function nextLabel(progress: Progress, journey: readonly Level[]): { index: number } {
-  const index = journey.findIndex((l) => !isCleared(progress, l.id))
-  return { index: index < 0 ? journey.length - 1 : index }
-}

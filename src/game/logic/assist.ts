@@ -1,5 +1,5 @@
 // Help rules: when a dead end is announced, what undo costs, and what a hint shows. Pure, no DOM.
-// Chapter 1 (of either mode) is forgiving: the dead end shows at once and undo is free. From chapter 2 on, and in
+// Chapter 1 of the campaign is forgiving: the dead end shows at once and undo is free. From chapter 2 on, and in
 // the daily puzzle (chapter 0), a dead end shows only after STUCK_GRACE more moves or when the player asks (Hint),
 // and undone moves still count for stars, so the order decision costs something without blocking anyone.
 import { HINT_PRICE } from './progress.ts'
@@ -51,9 +51,9 @@ export function undoCost(level: Pick<Level, 'chapter'>, slidesTakenBack: number)
   return forgiving(level) ? 0 : Math.max(0, slidesTakenBack)
 }
 
-/** One free hint per chapter of Journey and Docks; the daily puzzle has none. */
-export function freeHintKey(level: Pick<Level, 'mode' | 'chapter'>): string | null {
-  return level.chapter > 0 ? `${level.mode}-${level.chapter}` : null
+/** One free hint per campaign chapter (Journey and Docks levels alike); the daily puzzle has none. */
+export function freeHintKey(level: Pick<Level, 'chapter'>): string | null {
+  return level.chapter > 0 ? `chapter-${level.chapter}` : null
 }
 
 /** Coins a hint costs when `remaining` moves finish the level: full price, or less near the end. */
