@@ -75,7 +75,9 @@ A full tray of stone tiles with exactly one gap: slide tiles into the gap to car
 
 ## Screens
 
-Title (logo, live tray animation, Play/Continue, Daily, Levels, Collection, settings), Level map (one list of chapters with stars; Docks levels inline with a small marker, one dot per exit colour), Play (top: back, level, moves[/limit], target stars; bottom: undo, restart, hint), Result sheet, Pause, Collection, Settings (sound, vibration, language), Daily (play screen + streak). Every sheet has a close button and a way back to the title.
+Game UI "Harbour dusk" (docs/decisions/LOG.md): every screen sits on a dusk harbour scene (night in Noir), chunky lipped buttons, minimal text, iris transition between screens.
+
+Title (two-line logo, live tray animation, one big Play/Continue, round Daily and Levels buttons with badges, Collection and settings as round icons), Level map (a winding trail of round level nodes with stars, chapters as ribbons with their seal, current level pulsing; Docks levels inline with a small marker, one dot per exit colour), Play (top: pause, level, coins; badges: moves[/limit], target stars, cargo/slots; round undo, restart, hint with price), Result panel (ribbon, big stars, coin count-up, big Next, round Replay/Levels), Pause, Collection, Settings (sound, vibration, language), Daily (play screen + streak). Every sheet has a close button and a way back to the title.
 
 ## Out of scope v1
 

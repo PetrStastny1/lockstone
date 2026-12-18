@@ -54,9 +54,9 @@ async function tapRoute(page: Page, cells: number[], from: number, gap: number):
 /** skip: moves played before the cut; take: moves shown (the rest of the level when absent, ending on the stars). */
 interface Segment { id: string; theme: 'atelier' | 'noir'; skip: number; take?: number; gap: number; hold: number }
 const SEGMENTS: Segment[] = [
-  { id: 'd20', theme: 'noir', skip: 0, take: 9, gap: 60, hold: 250 },
-  { id: 'j18', theme: 'atelier', skip: 4, gap: 60, hold: 900 },
-  { id: 'd21', theme: 'noir', skip: 8, gap: 60, hold: 2300 },
+  { id: 'd20', theme: 'noir', skip: 0, take: 7, gap: 40, hold: 250 },
+  { id: 'j18', theme: 'atelier', skip: 5, gap: 40, hold: 900 },
+  { id: 'd21', theme: 'noir', skip: 11, gap: 40, hold: 2300 },
 ]
 
 async function record(seg: Segment, viewport: { width: number; height: number }, touch: boolean, tag: string): Promise<{ webm: string; from: number; to: number }> {

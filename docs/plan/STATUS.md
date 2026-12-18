@@ -4,6 +4,8 @@
 - Round 1 fixes: onboarding arc, Docks from level 8, stars vs smart-move par, deeper Journey, economy, livelier Atelier + Noir, Enter = Next.
 - Round 2 fixes: Docks/Noir covers that read at 240 px, videos without menus, late dead-end warning and costly undo from chapter 2, hint = path to the next lock + delivery order with one free per chapter, desktop HUD next to the tray, daily countdown and Continue, small UI/store fixes.
 - Round 3 fixes: shake on a dead line (walled-in cargo) shows the dead-end banner at once; undo back to move 0 = Restart (+0) and no undo costs more than Restart; hint order chips clear on Restart/Undo and on an off-route lock.
-- Checks: lint, typecheck, unit 47/47, e2e 19/19 (E2E_PORT=43777), build + both CG builds and zips.
-- Waiting on Petr: consent to submit (portal-submit); help rules (undo cost cap) k potvrzení.
-- Open: chapter 1 variety (critic 2 #3 / 3 #5), cover vs. title-screen mood (critic 3 #4), see docs/plan/REPORT.md.
+- Docks merged into the campaign (Petr): 195 levels in 10 chapters, d1 at level 9 then every 4th–5th; no Docks button/tab; inline dock marker; save v3 migration (stars kept, nothing that was open gets locked).
+- Game UI overhaul (friend's "web form" feedback): harbour-dusk scene, chunky buttons, big PLAY, node map, celebration result, badge HUD, iris transitions; covers and videos re-recorded.
+- Checks: lint, typecheck, unit 50/50, e2e 20/20 (E2E_PORT=43815), build + both CG builds and zips.
+- Waiting on Petr: consent to submit (portal-submit); help rules (undo cost cap), game UI direction A and the merged campaign k potvrzení.
+- Open: chapter 1 variety (critic 2 #3 / 3 #5), par spikes at d9 and d41 in the merged order, a fresh critic pass on the new UI; see docs/plan/REPORT.md.

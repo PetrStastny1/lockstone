@@ -18,21 +18,21 @@ document.documentElement.dataset.theme = theme
 const landscape = W > H * 1.2
 const tall = H > W * 1.2
 const dark = theme === 'noir'
-// Noir backdrop: a deeper slate with amber and teal light, so the coloured tray is the brightest thing in the frame.
-const backdrop = dark
-  ? `radial-gradient(55% 60% at ${landscape ? '72% 50%' : '50% 62%'}, #f2a83b40, transparent 70%), radial-gradient(45% 50% at ${landscape ? '8% 90%' : '10% 100%'}, #2fd3c03a, transparent 70%), radial-gradient(90% 80% at 50% 40%, #3b4655, #222932 70%, #1a2027)`
-  : `var(--bg-glow), radial-gradient(90% 80% at ${landscape ? '70% 45%' : '50% 62%'}, var(--bg-hi) 0%, var(--bg) 45%, var(--bg-2) 100%)`
-const logoSize = Math.round(landscape ? W * (bold ? 0.105 : 0.09) : W * (tall ? 0.21 : 0.175))
+// The game's harbour scene (dusk in Atelier, night in Noir) from tokens.css, with the sea's light lines, so the
+// cover matches the title screen; the caramel or slate tray is the brightest thing in the frame.
+const backdrop = 'var(--scene-glow), var(--scene-sky)'
+const logoSize = Math.round(landscape ? W * (bold ? 0.082 : 0.075) : W * (tall ? 0.21 : 0.175))
 const style = document.createElement('style')
 style.textContent = `
   html, body { width: ${W}px; height: ${H}px; overflow: hidden; }
   body { background: ${backdrop} !important; }
-  .cover { width: ${W}px; height: ${H}px; display: grid; ${landscape ? `grid-template-columns: ${bold ? '36% 64%' : '42% 58%'}; align-items: center;` : 'grid-template-rows: auto 1fr; justify-items: center;'} padding: ${Math.round(H * (bold ? 0.04 : 0.06))}px ${Math.round(W * 0.04)}px; box-sizing: border-box; }
-  .cover-logo { font-family: var(--font-display); font-weight: 700; color: var(--ink); line-height: .92; letter-spacing: -0.02em;
-    font-size: ${logoSize}px; text-align: ${landscape ? 'left' : 'center'}; margin: ${landscape ? '0' : `${Math.round(H * 0.025)}px 0 0`};
-    text-shadow: ${dark ? '0 4px 0 #0006, 0 18px 50px #000a' : '0 2px 0 #fff, 0 18px 40px #6b431b40'}; }
-  ${landscape && bold ? '.cover-logo span { display: block; }' : ''}
-  .cover-logo em { color: ${dark ? 'var(--c0)' : 'var(--accent)'}; }
+  body::after { content: ''; position: fixed; left: 0; right: 0; top: 74.2%; bottom: 0; background: var(--scene-sea); z-index: -1; }
+  .cover { width: ${W}px; height: ${H}px; display: grid; ${landscape ? `grid-template-columns: ${bold ? '40% 60%' : '42% 58%'}; align-items: center;` : 'grid-template-rows: auto 1fr; justify-items: center;'} padding: ${Math.round(H * (bold ? 0.04 : 0.06))}px ${Math.round(W * 0.04)}px; box-sizing: border-box; }
+  .cover-logo { font-family: var(--font-display); font-weight: var(--w-display); color: var(--scene-ink); line-height: .88; letter-spacing: -0.02em; text-transform: uppercase;
+    font-size: ${logoSize}px; text-align: center; margin: ${landscape ? '0' : `${Math.round(H * 0.025)}px 0 0`};
+    text-shadow: 0 0.06em 0 var(--btn2-edge), 0 0.14em 0.3em #000a; }
+  .cover-logo span, .cover-logo em { display: block; font-style: normal; }
+  .cover-logo em { color: var(--cta); font-size: 1.12em; text-shadow: 0 0.07em 0 var(--cta-edge), 0 0.16em 0.32em #000b; }
   .cover-stage { width: 100%; height: 100%; display: grid; place-items: center; min-height: 0; }
   .cover-stage { padding: ${landscape ? '0' : `${Math.round(H * 0.02)}px 0 ${Math.round(H * (bold ? 0.035 : 0))}px`}; }
   .cover-stage .tray { transform: rotate(${landscape ? -5 : -4}deg); box-shadow: 0 1px 0 #ffffff60 inset, 0 -3px 0 #0003 inset, 0 60px 110px -30px ${dark ? '#000000d0' : '#6b431b99'}, 0 4px 10px #0005; }

@@ -63,3 +63,14 @@ Same direction, more life; every value is a token in `src/styles/tokens.css` (re
 - Docks: lanes are coloured sockets in the cells (`--socket-mix`), numbered badges (`--slot-edge`), pulsing corner brackets on the next slot, exit gates with a chevron inside the rim (`--dock-rim`, `--dock-gutter`). Nothing is drawn across other tiles.
 - **Noir** (`[data-theme='noir']`, 400 coins in the Collection): mid-dark slate page #36404c, tray #5b6878 lighter than the page, pale slate tiles #b9c4d0, a light blue-grey gap recess with a blue rim light, bright cargo (amber #ffae1a, teal #12c2ae, indigo #5465f0). Not near-black.
 - Before/after: `/mnt/user-data/outputs/lockstone-vzhled-pred-po.jpg`.
+
+## v2 — game UI "Harbour dusk" (2026-12-18; friend's feedback "looks like a web form", Petr agrees)
+The board (tray, tiles, locks, juice) stays as in v1.1; the chrome around it is new. All values are tokens in `src/styles/tokens.css` (`--scene-*`, `--cta*`, `--btn2*`, `--btn3*`, `--panel*`, `--ribbon*`, `--node*`, `--star*`). Gate and options: `docs/design/variants/game-ui-mockups.jpg`, decision in `docs/decisions/LOG.md`.
+- Scene: dusk sky (navy → blue → sunset horizon at 74 %) over harbour water with light lines and three drifting stone outlines; Noir = the same harbour at night. CSS only.
+- Type: heaviest rounded system face (`--font-display`, weight 900) for logo, numbers, titles and buttons; no web fonts, no serif. White text on the scene with a short drop (`--text-lift`).
+- Buttons: gradient body, 2.5–3 px white rim, a solid 6 px lip in the edge colour; pressing moves the body down into the lip. Amber = the one main action (PLAY, NEXT, Resume, Hint), blue = round icon buttons, cream = secondary.
+- Title: logo LOCK (white) / STONE (amber, larger), tagline in spaced caps, live tray, one big PLAY with "Level N", round Daily/Levels with badges.
+- Map: chapter ribbon with seal, then a dotted winding trail of round nodes (cream, stars under; current = big amber, pulsing; locked = glass; docks = colour dots on top).
+- Result: centred cream panel, red ribbon title, three big stars (middle larger) over a slow sunburst, coin count-up, big NEXT, round Replay/Levels.
+- HUD: dark glass badges (moves, target stars, cargo/slots) with icons; round Undo/Restart and a bigger amber Hint with the price tag under it.
+- Motion: iris open between screens (340 ms), sheets rise with a slight overshoot, stars pop with a twist; reduced motion = fades only.

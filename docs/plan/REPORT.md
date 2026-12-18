@@ -142,3 +142,39 @@ Slabší hráč dřív dostal 44 rad ze 75, teď 57. Každá rada navíc ukáže
 - Kritik #3: kapitola 1 je pořád stejnorodá (L4–L15). Oprava potřebuje přegenerovat úrovně.
 - Uložení se změnilo (pole `freeHints`), proto podle pravidel kitu potřebuje review na Opusu a druhý názor Codexu. V této session to nešlo.
 - Krátké 3. kolo kritika: obálka v mřížce a 10 minut hry od kapitoly 2.
+
+## Přístavy v hlavní cestě a herní vzhled (větev `fix/critic-v1`, 18. 12. 2026)
+
+Podnět: Petrovi připadalo tlačítko „Přístavy" zbytečné. Kamarád-hráč řekl, že hra „vypadá jako webový formulář". Větev je na originu, nic se nemergovalo ani neodesílalo.
+
+### Přístavy v jedné kampani
+- 195 úrovní v 10 kapitolách po 18–20 (kapitoly drží nápady Cesty a jejich názvy). První přístav je úroveň 9, hned po pravidle zámku (tam, kde bylo „Zkusit Přístavy"). Pak přijde přístav zhruba každou 4. úroveň (35×), občas až 5. (9×). Kampaň končí poslední úrovní Mistrů. Pořadí skládá `src/content/weave.ts` při `npm run levels -- merge`.
+- Tlačítko Přístavy, záložky v seznamu úrovní i nabídka na výsledku zmizely. Na mapě má přístav nad uzlem tečky v barvách východů. První přístav ukáže jednořádkový tip na barevné východy, druhý tip na slot, který je na řadě.
+- Hvězdy, par i limity zůstávají po úrovních. Denní hádanka se nemění.
+- Uložení verze 3: id úrovní se nemění, takže hvězdy a nejlepší výsledky zůstanou. Co bylo otevřené ve staré Cestě nebo v Přístavech, zůstane otevřené (`opened`), a dohrané úrovně jsou otevřené vždy. Pokračovat naváže za nejvzdálenější dohranou úroveň. Použitá rada zdarma z kapitoly Cesty N platí pro kapitolu N. Testy: unit pro 5 tvarů postupu plus e2e se starým uložením.
+- Důsledky k potvrzení: přístavy d4–d15 už nejsou ve shovívavé kapitole 1. Rad zdarma je 10 místo 13, takže průměrný hráč má na konci asi o 150 mincí méně.
+
+### Metriky sloučené kampaně (`node tools/levels/metrics.ts`)
+| campaign ch | levels | docks | dead % | trap decisions (smart route) | journey par | docks par | max par jump dock vs. level before | naive journey 3★/2★/1★/fail |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 18 | 3 | 11.3 | 1.8 | 17 | 8 | -9 | 13/0/0/2 |
+| 2 | 20 | 5 | 15.2 | 3.6 | 35 | 13 | -8 | 12/0/0/3 |
+| 3 | 19 | 4 | 14.5 | 3.1 | 32 | 22 | +18 | 12/0/0/3 |
+| 4 | 20 | 5 | 17.0 | 3.9 | 41 | 23 | -4 | 12/0/0/3 |
+| 5 | 20 | 5 | 13.0 | 4.0 | 34 | 24 | +4 | 12/0/0/3 |
+| 6 | 19 | 4 | 14.6 | 3.8 | 30 | 27 | +16 | 10/0/0/5 |
+| 7 | 20 | 5 | 21.0 | 3.4 | 33 | 32 | +4 | 0/0/0/15 |
+| 8 | 20 | 5 | 18.8 | 3.1 | 38 | 32 | +3 | 8/0/0/7 |
+| 9 | 19 | 4 | 18.3 | 5.2 | 39 | 36 | +7 | 12/0/0/3 |
+| 10 | 20 | 5 | 21.8 | 4.8 | 34 | 36 | +18 | 10/0/0/5 |
+
+Přístavy jsou na začátku oddechové (par 8–22 proti 17–35 u Cesty) a od kapitoly 6 jsou stejně těžké jako Cesta. Největší skok proti předchozí úrovni je +18 (d9 v kapitole 3 a d41 v kapitole 10). Nechal jsem ho být, protože úrovně jsem negeneroval znovu. Naivní hráč v Cestě dopadá stejně jako dřív, protože úrovně Cesty se nezměnily.
+
+### Herní vzhled
+- Gate: tři makety (titul, mapa, výsledek, hra), `docs/design/variants/game-ui-mockups.jpg`. Srovnával jsem je se zvyklostmi top puzzle her (Royal Match, Block Blast, dřevěné block puzzle). Vybral jsem **A „Přístav za soumraku"** a zdůvodnění je v LOG.md.
+- Na všech obrazovkách je scéna: soumrak nad přístavem, v Noir noc. Jen CSS, žádné obrázky ani fonty. Tlačítka jsou masivní, mají spodní hranu a při stisku se do ní zamáčknou. Titul má dvouřádkové logo, jedno velké HRÁT/POKRAČOVAT a kulatá tlačítka Denní a Úrovně s odznaky. Mapa je klikatá stezka kulatých uzlů s hvězdami a kapitoly jsou stuhy. Výsledek je oslavný panel s velkými hvězdami (prostřední větší), načítáním mincí a velkým DALŠÍ. HUD tvoří odznaky a kulatá tlačítka. Mezi obrazovkami je přechod clonou.
+- Deska, Ateliér i Noir zůstaly. tokens.css je dál jediný zdroj barev. Fokus i klávesnice fungují. Úvodní stažení má 41,5 kB gzip (dřív asi 36).
+- Obálky i videa jsem přetočil (nové logo a scéna, nový HUD, popisky kampaně). Před a po: `/mnt/user-data/outputs/lockstone-game-ui.jpg`.
+
+### Kontroly
+- lint a typecheck OK, unit 50/50, e2e 20/20 (E2E_PORT=43815), build a oba CG buildy se zipy.
