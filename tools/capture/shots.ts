@@ -14,7 +14,7 @@ await page.addInitScript(([id, th]) => {
   const stars: Record<string, number> = {}
   for (let i = 1; i <= 150; i++) stars[`j${i}`] = 3
   for (let i = 1; i <= 45; i++) stars[`d${i}`] = 3
-  localStorage.setItem('lockstone.save.v1', JSON.stringify({ version: 2, coins: 140, stars: id === 'fresh' ? {} : stars, best: {}, owned: ['ivory'], finish: 'ivory', prompted: [], themes: ['atelier', 'noir'], theme: th, daily: { last: null, streak: 0, best: 0 }, settings: { sound: false, vibration: false, lang: 'en' } }))
+  localStorage.setItem('lockstone.save.v1', JSON.stringify({ version: th === 'v1' ? 1 : 2, coins: 140, stars: id === 'fresh' ? {} : stars, best: {}, owned: ['ivory'], finish: 'ivory', prompted: [], themes: ['atelier', 'noir'], theme: th, daily: { last: null, streak: 0, best: 0 }, settings: { sound: false, vibration: false, lang: 'en' } }))
 }, [target, theme])
 await page.goto(url)
 await page.waitForTimeout(900)

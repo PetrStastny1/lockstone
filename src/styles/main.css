@@ -218,18 +218,18 @@ button:disabled { opacity: 0.45; cursor: default; }
 .seal.cleared { background: var(--accent); }
 .seal.perfect { background: radial-gradient(circle at 35% 30%, var(--brass-hi), var(--brass)); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--brass); }
 .seal .ic { width: 1.1rem; height: 1.1rem; }
-.finishes { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s3); }
-.finish { display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s3); border-radius: var(--r-btn); background: var(--surface); box-shadow: var(--shadow-soft); }
+.finishes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+.finish { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s3); border-radius: var(--r-btn); background: var(--surface); box-shadow: var(--shadow-soft); }
 .finish.on { box-shadow: 0 0 0 3px var(--accent); }
 .swatch { width: 4rem; height: 4rem; padding: 0; }
 .swatch .face { border-radius: 0.75rem; }
 .finish .btn { min-height: 2.75rem; width: 100%; font-size: 0.9375rem; padding: 0 var(--s3); }
-.theme-swatch { width: 100%; display: grid; place-items: center; padding: var(--s3); border-radius: 0.75rem; background: radial-gradient(120% 90% at 50% 0%, var(--bg-hi), var(--bg) 60%, var(--bg-2)); }
-.theme-swatch .board { display: grid; grid-template-columns: repeat(3, 2.25rem); gap: 4px; padding: 6px; border-radius: 0.75rem; background: linear-gradient(180deg, var(--tray), var(--tray-deep)); }
-.theme-swatch i { height: 2.25rem; border-radius: 0.4rem; background: linear-gradient(160deg, var(--tile-hi), var(--tile) 45%, var(--tile-lo)); box-shadow: var(--tile-bevel), 0 -3px 0 var(--tile-edge) inset; }
+.theme-swatch { width: 100%; min-width: 0; box-sizing: border-box; display: grid; place-items: center; padding: var(--s3); border-radius: 0.75rem; background: radial-gradient(120% 90% at 50% 0%, var(--bg-hi), var(--bg) 60%, var(--bg-2)); }
+.theme-swatch .board { display: grid; grid-template-columns: repeat(3, minmax(0, 2rem)); gap: 4px; padding: 6px; border-radius: 0.75rem; background: linear-gradient(180deg, var(--tray), var(--tray-deep)); }
+.theme-swatch i { aspect-ratio: 1; border-radius: 0.4rem; background: linear-gradient(160deg, var(--tile-hi), var(--tile) 45%, var(--tile-lo)); box-shadow: var(--tile-bevel), 0 -3px 0 var(--tile-edge) inset; }
 .theme-swatch i.sw-gap { background: var(--gap-bg); box-shadow: var(--gap-shadow); }
 .theme-swatch i.c0 { background: linear-gradient(160deg, var(--c0-hi), var(--c0) 55%, var(--c0-lo)); box-shadow: var(--tile-bevel), 0 -3px 0 var(--c0-edge) inset; }
-.finishes.themes { grid-template-columns: repeat(2, 1fr); }
+.finishes.themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .seals { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: var(--s3); }
 .sealcard { display: flex; flex-direction: column; align-items: center; gap: var(--s1); font-size: 0.75rem; color: var(--ink-2); text-align: center; }
 .section-title { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; margin: var(--s2) 0 var(--s3); }

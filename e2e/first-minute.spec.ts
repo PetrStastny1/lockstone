@@ -55,8 +55,9 @@ for (const device of devices) {
       await expect(sheet).toContainText('Locked in')
       await expect(sheet.locator('.bigstars .star.on')).toHaveCount(3)
 
-      // Level 2: a short loop, solved on the optimum.
-      await sheet.locator('[data-action="next"]').click()
+      // Level 2: a short loop, solved on the optimum. Enter on the result sheet means Next.
+      await expect(sheet.locator('[data-action="next"]')).toBeFocused()
+      await page.keyboard.press('Enter')
       await expect(page.locator('[data-name]')).toHaveText('Level 2')
       await solveByTaps(page, journey[1])
       await expect(page.locator('[data-layer] .sheet')).toContainText('Locked in')
@@ -84,7 +85,7 @@ for (const device of devices) {
       // Progress is saved.
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('lockstone.save.v1') ?? '{}'))
       expect(saved.stars).toMatchObject({ j1: 3, j2: 3 })
-      expect(saved.coins).toBe(40 + 25 + 25)
+      expect(saved.coins).toBe(60 + 14 + 14)
 
       // Pause sheet opens and has a way back to the title.
       await page.locator('[data-action="pause"]').click()
@@ -95,12 +96,12 @@ for (const device of devices) {
   })
 }
 
-test('a hint highlights the next optimal move and costs 20 coins', async ({ page }) => {
+test('a hint highlights the next optimal move and costs 50 coins', async ({ page }) => {
   await page.goto('/')
   await page.locator('[data-action="continue"]').click()
   await page.locator('[data-action="hint"]').click()
   await expect(page.locator('.tile.hinted')).toHaveAttribute('data-cell', String(journey[0].solution[0]))
-  await expect(page.locator('[data-coins] b')).toHaveText('20')
+  await expect(page.locator('[data-coins] b')).toHaveText('10')
 })
 
 test('stuck detection offers undo to the last good move', async ({ page }) => {
@@ -122,3 +123,102 @@ test('stuck detection offers undo to the last good move', async ({ page }) => {
   await expect(page.locator('[data-moves]')).toHaveText(String(found!.prefix.length))
   await expect(page.locator('.banner.stuck')).toHaveCount(0)
 })
+
+type Full = Level & { exits?: string[] }
+const all = levels as unknown as Full[]
+const save = (extra: Record<string, unknown>) =>
+  JSON.stringify({ version: 2, coins: 60, stars: {}, best: {}, owned: ['ivory'], finish: 'ivory', prompted: [], themes: ['atelier'], theme: 'atelier', daily: { last: null, streak: 0, best: 0 }, settings: { sound: false, vibration: false, lang: 'en' }, ...extra })
+const cleared = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, 3]))
+const journeyIds = all.filter((l) => l.mode === 'journey').map((l) => l.id)
+const docksIds = all.filter((l) => l.mode === 'docks').map((l) => l.id)
+
+async function seed(page: Page, data: string): Promise<void> {
+  await page.goto('/')
+  await page.evaluate((d) => localStorage.setItem('lockstone.save.v1', d), data)
+  await page.reload()
+}
+
+async function openById(page: Page, id: string): Promise<void> {
+  await page.locator('[data-action="levels"]').click()
+  if (id.startsWith('d')) await page.locator('[data-action="tab"][data-value="docks"]').click()
+  await page.locator(`[data-action="open"][data-id="${id}"]`).click()
+}
+
+test('clearing level 8 offers the new Docks mode, and the first dock has straight lanes', async ({ page }) => {
+  await seed(page, save({ stars: cleared(journeyIds.slice(0, 7)) }))
+  await page.locator('[data-action="continue"]').click()
+  await expect(page.locator('[data-name]')).toHaveText('Level 8')
+  await solveByTaps(page, all.find((l) => l.id === 'j8')! as unknown as L)
+  const sheet = page.locator('[data-layer] .sheet')
+  await expect(sheet.locator('[data-action="docks"]')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-name]')).toHaveText('Dock 1')
+  await expect(page.locator('.exit')).toHaveCount(2)
+  await expect(page.locator('.lanes')).toHaveCount(0)
+})
+
+test('the "ready to collect" prompt shows once, not after every level', async ({ page }) => {
+  await seed(page, save({ coins: 200 }))
+  await page.locator('[data-action="continue"]').click()
+  await solveByTaps(page, journey[0])
+  await expect(page.locator('[data-layer] .sheet')).toContainText('ready to collect')
+  await page.keyboard.press('Enter')
+  await solveByTaps(page, journey[1])
+  await expect(page.locator('[data-layer] .sheet')).toContainText('Locked in')
+  await expect(page.locator('[data-layer] .sheet')).not.toContainText('ready to collect')
+})
+
+test('Noir is bought in the Collection and the gap stays marked on the board', async ({ page }) => {
+  await seed(page, save({ coins: 500, stars: cleared(journeyIds.slice(0, 3)) }))
+  await page.locator('[data-action="collection"]').click()
+  await page.locator('[data-action="buy-theme"][data-id="noir"]').click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'noir')
+  await page.locator('[data-action="home"]').click()
+  await page.locator('[data-action="continue"]').click()
+  const gap = all[3].rows.join('').indexOf('_')
+  const w = all[3].w
+  const box = (await page.locator('.gapcell').boundingBox())!
+  const tile = (await page.locator('.tile').first().boundingBox())!
+  expect(Math.abs(box.width - tile.width)).toBeLessThan(2)
+  // The marker sits on the gap: no tile overlaps it.
+  for (const t of await page.locator('.tile').all()) {
+    const b = (await t.boundingBox())!
+    expect(Math.abs(b.x - box.x) < 2 && Math.abs(b.y - box.y) < 2, `tile on the gap ${gap % w},${Math.floor(gap / w)}`).toBe(false)
+  }
+})
+
+const sizes = [
+  { width: 800, height: 450 },
+  { width: 360, height: 740 },
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]
+for (const size of sizes) {
+  test(`${size.width}×${size.height}: docks lanes, exits and slot numbers stay inside the tray; chapter titles are not cut`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await seed(page, save({ stars: cleared([...journeyIds, ...docksIds]) }))
+    for (const id of [docksIds[0], docksIds[3], docksIds[20], docksIds[docksIds.length - 1]]) {
+      await openById(page, id)
+      await page.waitForTimeout(250)
+      const tray = (await page.locator('.tray').boundingBox())!
+      expect(tray.x >= 0 && tray.y >= 0 && tray.x + tray.width <= size.width + 0.5 && tray.y + tray.height <= size.height + 0.5, `${id} tray inside the viewport`).toBe(true)
+      for (const sel of ['.exit', '.slotno', '.tile', '.socket']) {
+        for (const el of await page.locator(sel).all()) {
+          const b = (await el.boundingBox())!
+          expect(b.x >= tray.x - 0.5 && b.y >= tray.y - 0.5 && b.x + b.width <= tray.x + tray.width + 0.5 && b.y + b.height <= tray.y + tray.height + 0.5, `${id} ${sel} overflows the tray`).toBe(true)
+        }
+      }
+      const clipped = await page.locator('[data-kicker]').evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+      expect(clipped, `${id} chapter title clipped`).toBe(false)
+      await page.locator('[data-action="pause"]').click()
+      await page.locator('[data-layer] [data-action="home"]').click()
+    }
+    for (let ch = 0; ch < 10; ch++) {
+      await openById(page, journeyIds[ch * 15])
+      const clipped = await page.locator('[data-kicker]').evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+      expect(clipped, `chapter ${ch + 1} title clipped`).toBe(false)
+      await page.locator('[data-action="pause"]').click()
+      await page.locator('[data-layer] [data-action="home"]').click()
+    }
+  })
+}

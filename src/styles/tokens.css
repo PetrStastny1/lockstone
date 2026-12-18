@@ -1,5 +1,6 @@
 /* Lockstone design tokens — the only source of colours, type, spacing and motion (docs/design/STYLE.md). */
-:root {
+:root,
+[data-theme='atelier'] {
   /* Atelier (default): warm paper and caramel wood, saturated cargo told apart by lightness (amber light, teal mid,
      indigo dark). Every themed colour lives here; [data-theme='noir'] below overrides the same names. */
   --bg: #f5e7d0;
