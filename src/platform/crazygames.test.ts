@@ -78,3 +78,24 @@ test('midgame waits three minutes after start and between ads; gameplay events n
   p.gameplayStop()
   assert.deepEqual(calls.filter((c) => c === 'start' || c === 'stop'), ['start', 'stop'])
 })
+
+test('an SDK script or init that never settles falls back to the local game after the time limit', async () => {
+  const calls = fakeSdk('finish')
+  const hanging = crazyGamesPlatform(true, () => new Promise<void>(() => {}), Date.now, 20)
+  await hanging.init()
+  assert.equal(hanging.locale(), null)
+  assert.equal(await hanging.rewarded(hooks().hooks), false)
+  hanging.gameplayStart()
+
+  const sdk = (globalThis as unknown as { window: { CrazyGames: { SDK: { init: () => Promise<void> } } } }).window.CrazyGames.SDK
+  let finishInit = () => {}
+  sdk.init = () => new Promise<void>((resolve) => (finishInit = resolve))
+  const slowInit = crazyGamesPlatform(true, async () => {}, Date.now, 20)
+  await slowInit.init()
+  // The SDK finishing later does not switch the game over half-way.
+  finishInit()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(slowInit.locale(), null)
+  slowInit.gameplayStart()
+  assert.deepEqual(calls, [])
+})

@@ -2,6 +2,8 @@ import type { AdHooks, Platform } from './types.ts'
 
 const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js'
 const MIDGAME_GAP_MS = 3 * 60_000
+/** A script or init that never settles must not keep the game on a blank page: after this the game runs locally. */
+const SDK_TIME_LIMIT_MS = 5_000
 
 interface AdCallbacks {
   adStarted: () => void
@@ -45,7 +47,12 @@ function loadScript(): Promise<void> {
  * CrazyGames SDK v3. Basic Launch has no ads, so `fullLaunch` false keeps the ad calls out entirely.
  * gameplayStart/Stop never repeat the same call twice in a row.
  */
-export function crazyGamesPlatform(fullLaunch: boolean, load: () => Promise<void> = loadScript, now: () => number = Date.now): Platform {
+export function crazyGamesPlatform(
+  fullLaunch: boolean,
+  load: () => Promise<void> = loadScript,
+  now: () => number = Date.now,
+  timeLimitMs = SDK_TIME_LIMIT_MS,
+): Platform {
   let sdk: CrazySdk | null = null
   let playing = false
   let lastMidgame = 0
@@ -80,18 +87,23 @@ export function crazyGamesPlatform(fullLaunch: boolean, load: () => Promise<void
     name: 'crazygames',
     adsEnabled: fullLaunch,
     async init() {
-      try {
-        lastMidgame = now()
+      lastMidgame = now()
+      const ready = async () => {
         await load()
-        sdk = window.CrazyGames?.SDK ?? null
-        await sdk?.init()
-        sdk?.game.addSettingsChangeListener((settings) => {
-          for (const listener of muteListeners) listener(settings.muteAudio === true)
-        })
-      } catch {
-        // Blocked or offline: the game runs exactly like the local build.
-        sdk = null
+        const loaded = window.CrazyGames?.SDK ?? null
+        await loaded?.init()
+        return loaded
       }
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const timeout = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeLimitMs)
+      })
+      // Blocked, offline or hanging: the game runs exactly like the local build (a late SDK is ignored).
+      sdk = await Promise.race([ready().catch(() => null), timeout])
+      clearTimeout(timer)
+      sdk?.game.addSettingsChangeListener((settings) => {
+        for (const listener of muteListeners) listener(settings.muteAudio === true)
+      })
     },
     locale: () => (usable() ? (sdk?.user.systemInfo?.locale ?? null) : null),
     device: () => {
