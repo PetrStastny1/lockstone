@@ -168,7 +168,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* The gap: a lit recess that follows the empty cell, so it reads at a glance in every theme */
 .gapcell { position: absolute; z-index: 1; width: var(--cell); height: var(--cell); left: 0; top: 0; transform: translate(calc(var(--x) * var(--cell)), calc(var(--y) * var(--cell))); pointer-events: none; transition: transform var(--t-slide) var(--ease-out); }
 .gapcell::before { content: ''; position: absolute; inset: 3px; border-radius: calc(var(--cell) * 0.16); background: var(--gap-bg); box-shadow: var(--gap-shadow); }
-.tray.docks .gapcell { display: none; }
+.tray.docks .gapcell { z-index: 0; }
 
 /* Sheets */
 .layer { position: fixed; inset: 0; z-index: 20; display: grid; align-items: end; justify-items: center; background: var(--scrim); animation: fade 220ms var(--ease-out); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }

@@ -45,7 +45,7 @@ const JOURNEY: Chapter<J>[] = [
   // 5 Counted moves.
   { specs: [j(6, 4, 3, 2), j(5, 5, 4, 3), j(6, 4, 2, 2, 1, 0), j(5, 4, 2, 3)], pool: 45, minTraps: 1, maxNaive: ORDER, minDead: 0.04, limited: (p) => p % 5 !== 1 },
   // 6 Rails and passages.
-  { specs: [j(6, 4, 4, 2, 1, 1), j(5, 5, 4, 3, 1, 0), j(6, 5, 5, 2, 1, 1)], pool: 40, minTraps: 2, maxNaive: ORDER, railsMatter: true, minDead: 0.04 },
+  { specs: [j(6, 4, 4, 2, 1, 1, 1), j(5, 5, 4, 3, 1, 0, 1), j(6, 5, 5, 2, 1, 1, 1), j(6, 4, 3, 2, 1, 1, 1)], pool: 30, minTraps: 1, maxNaive: ORDER, railsMatter: true, minDead: 0.04 },
   // 7 Detours: delivering straight to the pads fails in every order.
   { specs: [j(6, 4, 3, 2, 0, 0, 1), j(5, 5, 4, 2, 0, 0, 1), j(6, 4, 3, 3, 0, 0, 1), j(5, 4, 2, 2, 0, 0, 1)], pool: 35, maxNaive: 0, minDead: 0.04 },
   // 8 Heavy load: three cargo and rails.
