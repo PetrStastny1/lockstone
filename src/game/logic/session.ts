@@ -1,0 +1,83 @@
+// One attempt at a level: board, tile identities for animation, move count and undo history.
+import { GAP, WALL, gapOf, isWon, lockedMask, parseCells, slide, type Cells, type Level } from './rules.ts'
+
+export interface Snapshot {
+  cells: Cells
+  ids: Int16Array
+  moves: number
+}
+
+export interface Session extends Snapshot {
+  level: Level
+  history: Snapshot[]
+}
+
+/** One tile sliding one cell; `locks` when it locks on arrival. */
+export interface Step {
+  id: number
+  from: number
+  to: number
+  locks: boolean
+}
+
+export function startSession(level: Level): Session {
+  const cells = parseCells(level)
+  const ids = new Int16Array(cells.length)
+  let next = 0
+  cells.forEach((v, i) => {
+    ids[i] = v === GAP || v === WALL ? -1 : next++
+  })
+  return { level, cells, ids, moves: 0, history: [] }
+}
+
+/** Applies a whole action (one or more slides). Returns null and changes nothing when any slide is illegal. */
+export function act(session: Session, slides: readonly number[]): { session: Session; steps: Step[] } | null {
+  if (slides.length === 0 || isWon(session.level, session.cells)) return null
+  const { limit } = session.level
+  if (limit !== undefined && session.moves + slides.length > limit) return null
+  let cells = session.cells
+  const ids = session.ids.slice()
+  const steps: Step[] = []
+  for (const from of slides) {
+    const gap = gapOf(cells)
+    const before = lockedMask(session.level, cells)
+    const next = slide(session.level, cells, from)
+    if (!next) return null
+    const after = lockedMask(session.level, next)
+    const id = ids[from]
+    ids[gap] = id
+    ids[from] = -1
+    // A slide can lock more than the moved tile (a Docks lane prefix closing), so report any new lock.
+    let locks = false
+    for (let i = 0; i < after.length; i++) if (after[i] && !before[i]) locks = true
+    steps.push({ id, from, to: gap, locks })
+    cells = next
+  }
+  const history = [...session.history, { cells: session.cells, ids: session.ids, moves: session.moves }]
+  return { session: { ...session, cells, ids, moves: session.moves + slides.length, history }, steps }
+}
+
+export function undo(session: Session): Session | null {
+  const last = session.history.at(-1)
+  if (!last) return null
+  return { ...session, ...last, history: session.history.slice(0, -1) }
+}
+
+/** Rewinds to the history entry at `index` (0 = the start). */
+export function rewindTo(session: Session, index: number): Session {
+  const snap = session.history[index]
+  if (!snap) return session
+  return { ...session, ...snap, history: session.history.slice(0, index) }
+}
+
+export function progressOf(session: Session): { done: number; total: number } {
+  const locked = lockedMask(session.level, session.cells)
+  const done = locked.reduce((n, v) => n + v, 0)
+  const total = session.level.mode === 'journey' ? (session.level.targets?.length ?? 0) : (session.level.lanes ?? []).reduce((n, l) => n + l.length, 0)
+  return { done, total }
+}
+
+export const sessionWon = (session: Session): boolean => isWon(session.level, session.cells)
+
+export const outOfMoves = (session: Session): boolean =>
+  session.level.limit !== undefined && session.moves >= session.level.limit && !sessionWon(session)

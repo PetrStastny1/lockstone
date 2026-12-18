@@ -1,0 +1,659 @@
+import '../styles/main.css'
+import { DOCKS, JOURNEY } from '../content/index.ts'
+import { Haptics, Sound } from '../game/feedback/audio.ts'
+import { dayKey } from '../game/logic/daily.ts'
+import {
+  DAILY_UNLOCK,
+  DOCKS_UNLOCK,
+  HINT_PRICE,
+  addCoins,
+  buyFinish,
+  completeDaily,
+  completeLevel,
+  equipFinish,
+  isCleared,
+  isUnlocked,
+  liveStreak,
+  spend,
+  type FinishId,
+  type Progress,
+  type Reward,
+} from '../game/logic/progress.ts'
+import type { Level } from '../game/logic/rules.ts'
+import { act, outOfMoves, progressOf, rewindTo, sessionWon, startSession, undo, type Session } from '../game/logic/session.ts'
+import { browserStore, loadProgress, saveProgress } from '../game/storage/save.ts'
+import { SolverClient } from '../game/worker/client.ts'
+import { chooseLang, setLang, t, type Lang } from '../i18n/index.ts'
+import { createPlatform, type AdHooks } from '../platform/index.ts'
+import { BoardView } from '../ui/board.ts'
+import { icon } from '../ui/icons.ts'
+import {
+  collectionScreen,
+  hintSheet,
+  levelsScreen,
+  nextLabel,
+  outOfMovesSheet,
+  pauseSheet,
+  playScreen,
+  resultSheet,
+  settingsSheet,
+  titleScreen,
+  toast,
+} from '../ui/screens.ts'
+
+type Track = 'journey' | 'docks' | 'daily'
+interface Play {
+  track: Track
+  list: readonly Level[]
+  index: number
+  level: Level
+  session: Session
+  board: BoardView
+  /** Solver verdict for the state after N actions (index = history length). */
+  checks: ('solved' | 'stuck' | 'unknown')[]
+  hint: number[]
+  started: boolean
+  done: boolean
+  tip: string | null
+  reward: Reward | null
+  doubled: boolean
+}
+
+const app = document.querySelector<HTMLElement>('#app')!
+const store = browserStore()
+let progress: Progress = loadProgress(store)
+const platform = createPlatform()
+const sound = new Sound()
+const haptics = new Haptics()
+const solver = new SolverClient()
+let play: Play | null = null
+let screen: 'title' | 'levels' | 'collection' | 'play' = 'title'
+let levelsTab: 'journey' | 'docks' = 'journey'
+let demoToken = 0
+let demoView: BoardView | null = null
+let portrait = window.innerHeight > window.innerWidth
+
+const today = () => dayKey(Date.now())
+const docksOpen = () => isCleared(progress, DOCKS_UNLOCK)
+const dailyOpen = () => isCleared(progress, DAILY_UNLOCK)
+
+function persist(): void {
+  saveProgress(store, progress)
+}
+
+function applySettings(): void {
+  sound.setEnabled(progress.settings.sound)
+  haptics.enabled = progress.settings.vibration
+  setLang(chooseLang(progress.settings.lang, platform.locale()))
+}
+
+const adHooks: AdHooks = {
+  started: () => sound.setForcedMute(true),
+  ended: () => sound.setForcedMute(platform.forcedMute()),
+}
+
+function showToast(text: string): void {
+  document.querySelector('.toast')?.remove()
+  document.body.insertAdjacentHTML('beforeend', toast(text))
+  const el = document.body.lastElementChild
+  setTimeout(() => el?.remove(), 2600)
+}
+
+function updateCoins(pulse = false): void {
+  document.querySelectorAll<HTMLElement>('[data-coins]').forEach((el) => {
+    el.querySelector('b')!.textContent = String(progress.coins)
+    el.setAttribute('aria-label', `${progress.coins} coins`)
+    if (pulse) {
+      el.classList.remove('pulse')
+      void el.offsetWidth
+      el.classList.add('pulse')
+    }
+  })
+}
+
+function closeSheet(): void {
+  document.querySelector('[data-layer]')?.remove()
+}
+
+function openSheet(html: string): void {
+  closeSheet()
+  app.insertAdjacentHTML('beforeend', html)
+  document.querySelector<HTMLElement>('[data-layer] .btn.primary, [data-layer] button')?.focus({ preventScroll: true })
+}
+
+// ---------- title ----------
+
+function nextJourney(): { index: number; label: string; sub: string } {
+  const { index } = nextLabel(progress, JOURNEY)
+  const level = JOURNEY[index]
+  const fresh = Object.keys(progress.stars).length === 0
+  return { index, label: fresh ? t('play') : t('continue'), sub: `${t('levelN', { n: index + 1 })} · ${t(`chapter.journey.${level.chapter}`)}` }
+}
+
+function showTitle(): void {
+  leavePlay()
+  screen = 'title'
+  const next = nextJourney()
+  const streak = liveStreak(progress, today())
+  app.innerHTML = titleScreen({
+    progress,
+    next,
+    dailyOpen: dailyOpen(),
+    dailyLabel: progress.daily.last === today() ? t('solvedToday') : streak > 0 ? t('streakDays', { n: streak }) : t('streakNone'),
+    docksOpen: docksOpen(),
+  })
+  void runDemo()
+}
+
+/** The title tray plays a short level by itself, so the screen moves and shows the rule. */
+async function runDemo(): Promise<void> {
+  const token = ++demoToken
+  const host = app.querySelector<HTMLElement>('[data-demo]')
+  if (!host) return
+  const level = JOURNEY[3] ?? JOURNEY[0]
+  host.replaceChildren()
+  const view = new BoardView(host, null)
+  demoView = view
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  while (token === demoToken) {
+    let session = startSession(level)
+    view.load(session, progress.finish, false)
+    await sleep(900)
+    for (const cell of level.solution) {
+      if (token !== demoToken) return
+      const res = act(session, [cell])
+      if (!res) break
+      session = res.session
+      await view.animate(res.steps, session)
+      await sleep(260)
+    }
+    if (token !== demoToken) return
+    view.wave()
+    await sleep(2200)
+  }
+}
+
+// ---------- play ----------
+
+function leavePlay(): void {
+  demoToken++
+  if (play?.started && !play.done) platform.gameplayStop()
+  play = null
+  closeSheet()
+}
+
+function kickerFor(track: Track, level: Level, index: number): { kicker: string; name: string } {
+  if (track === 'daily') return { kicker: t('dailyTitle'), name: new Date(`${today()}T12:00:00Z`).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'short' }) }
+  const chapter = `${t('chapterN', { n: level.chapter })} · ${t(`chapter.${level.mode}.${level.chapter}`)}`
+  return { kicker: chapter, name: t(track === 'docks' ? 'dockN' : 'levelN', { n: index + 1 }) }
+}
+
+function tipFor(track: Track, level: Level, index: number): string | null {
+  if (track === 'docks' && index === 0) return 'tipDocks'
+  if (track !== 'journey') return null
+  if (index === 0) return 'tipTap'
+  if (index === 1) return 'tipSwipe'
+  if (index === 2) return 'tipLock'
+  const hasRails = (l: Level) => /[-|]/.test(l.rows.join(''))
+  if (hasRails(level) && !JOURNEY.slice(0, index).some(hasRails)) return 'tipRails'
+  if (level.limit && !JOURNEY.slice(0, index).some((l) => l.limit)) return 'tipLimit'
+  return null
+}
+
+function openLevel(track: Track, list: readonly Level[], index: number): void {
+  leavePlay()
+  screen = 'play'
+  const level = list[index]
+  const label = kickerFor(track, level, index)
+  app.innerHTML = playScreen({ ...label, coins: progress.coins, hintLabel: t('hint') })
+  const stage = app.querySelector<HTMLElement>('[data-stage]')!
+  const board = new BoardView(stage, {
+    action: (slides) => void onAction(slides),
+    invalid: (cell) => {
+      board.shake(cell)
+      sound.play('invalid')
+      haptics.buzz(8)
+    },
+    selected: () => sound.play('select'),
+  })
+  board.onStep = (step, i) => {
+    sound.play('slide', i % 5)
+    if (step.locks) {
+      sound.play('lock')
+      haptics.buzz(40)
+    }
+  }
+  const session = startSession(level)
+  play = { track, list, index, level, session, board, checks: ['solved'], hint: [], started: false, done: false, tip: tipFor(track, level, index), reward: null, doubled: false }
+  board.load(session, progress.finish, portrait)
+  renderHud()
+  renderTip()
+  if (track === 'journey' && index === 0) board.showFinger(level.solution[0])
+}
+
+function renderHud(): void {
+  if (!play) return
+  const { session, level } = play
+  const moves = app.querySelector<HTMLElement>('[data-moves]')!
+  const limit = level.limit
+  moves.textContent = limit ? `${session.moves}/${limit}` : String(session.moves)
+  moves.classList.toggle('warn', limit !== undefined && limit - session.moves <= 3)
+  app.querySelector<HTMLElement>('[data-moves-label]')!.textContent = limit ? t('limit') : t('moves')
+  const done = progressOf(session)
+  app.querySelector<HTMLElement>('[data-progress]')!.textContent = `${done.done}/${done.total}`
+  app.querySelector<HTMLElement>('[data-progress-label]')!.textContent = level.mode === 'docks' ? t('slots') : t('cargo')
+  app.querySelector<HTMLElement>('[data-goal]')!.textContent = `${t('best')} ${level.opt}`
+  const undoBtn = app.querySelector<HTMLButtonElement>('[data-action="undo"]')!
+  undoBtn.disabled = session.history.length === 0
+}
+
+function renderTip(): void {
+  const host = app.querySelector<HTMLElement>('[data-banner]')
+  if (!host || !play) return
+  host.innerHTML = play.tip ? `<div class="banner tip">${t(play.tip as 'tipTap')}</div>` : ''
+}
+
+function showStuck(): void {
+  const host = app.querySelector<HTMLElement>('[data-banner]')
+  if (!host) return
+  host.innerHTML = `<div class="banner stuck" role="status">${t('stuck')} <button class="btn" data-action="undo-good">${icon('undo-2')} ${t('undoToGood')}</button></div>`
+  sound.play('stuck')
+}
+
+function clearBanner(): void {
+  const host = app.querySelector<HTMLElement>('[data-banner]')
+  if (host) host.innerHTML = ''
+}
+
+async function onAction(slides: number[]): Promise<void> {
+  if (!play || play.done || play.board.busy) return
+  const p = play
+  const res = act(p.session, slides)
+  if (!res) {
+    if (p.level.limit !== undefined && p.session.moves + slides.length > p.level.limit) {
+      showToast(t('outOfMovesBody', { n: p.level.limit }))
+      return
+    }
+    p.board.shake(slides.at(-1) ?? 0)
+    sound.play('invalid')
+    return
+  }
+  if (!p.started) {
+    p.started = true
+    platform.gameplayStart()
+  }
+  // Hints follow the player while they keep to the suggested route.
+  const matches = p.hint.length > 0 && slides.every((cell, i) => p.hint[i] === cell)
+  p.hint = matches ? p.hint.slice(slides.length) : []
+  if (p.tip && p.tip !== 'tipLock') {
+    p.tip = null
+    renderTip()
+  }
+  p.session = res.session
+  p.checks.length = p.session.history.length
+  clearBanner()
+  if (p.tip === 'tipLock') renderTip()
+  await p.board.animate(res.steps, p.session)
+  if (play !== p) return
+  renderHud()
+  if (sessionWon(p.session)) {
+    onWin()
+    return
+  }
+  if (outOfMoves(p.session)) {
+    sound.play('stuck')
+    haptics.buzz(20)
+    openSheet(outOfMovesSheet(p.level.limit!))
+    return
+  }
+  if (p.hint.length) p.board.showHint(p.hint[0])
+  void checkSolvable()
+}
+
+async function checkSolvable(): Promise<void> {
+  const p = play
+  if (!p) return
+  const depth = p.session.history.length
+  const session = p.session
+  const result = await solver.solve('check', p.level, session.cells)
+  if (play !== p || p.session !== session) return
+  p.checks[depth] = result.status
+  if (result.status === 'stuck') showStuck()
+}
+
+function doUndo(): void {
+  const p = play
+  if (!p || p.board.busy) return
+  const prev = undo(p.session)
+  if (!prev) return
+  p.session = prev
+  p.hint = []
+  p.board.sync(prev)
+  closeSheet()
+  clearBanner()
+  renderHud()
+  sound.play('tap')
+  if (p.checks[prev.history.length] === 'stuck') showStuck()
+}
+
+function undoToGood(): void {
+  const p = play
+  if (!p) return
+  let k = p.session.history.length - 1
+  while (k > 0 && p.checks[k] !== 'solved') k--
+  p.session = rewindTo(p.session, Math.max(0, k))
+  p.hint = []
+  p.board.sync(p.session)
+  clearBanner()
+  renderHud()
+  sound.play('tap')
+}
+
+function doRestart(): void {
+  const p = play
+  if (!p) return
+  closeSheet()
+  p.session = startSession(p.level)
+  p.checks = ['solved']
+  p.hint = []
+  p.board.sync(p.session)
+  clearBanner()
+  renderHud()
+}
+
+async function requestHint(): Promise<void> {
+  const p = play
+  if (!p || p.done || p.board.busy) return
+  if (p.hint.length) {
+    p.board.showHint(p.hint[0])
+    return
+  }
+  if (progress.coins < HINT_PRICE) {
+    if (platform.adsEnabled) openSheet(hintSheet(progress.coins, true))
+    else showToast(t('noCoins'))
+    return
+  }
+  await runHint('coins')
+}
+
+async function runHint(paidWith: 'coins' | 'video'): Promise<void> {
+  const p = play
+  if (!p) return
+  const label = app.querySelector<HTMLElement>('[data-hint-label]')
+  if (label) label.textContent = t('hintThinking')
+  const result = await solver.solve('hint', p.level, p.session.cells)
+  if (label) label.textContent = t('hint')
+  if (play !== p) return
+  if (result.status === 'stuck') {
+    p.checks[p.session.history.length] = 'stuck'
+    showStuck()
+    return
+  }
+  if (result.status !== 'solved' || result.path.length === 0) return
+  if (paidWith === 'coins') {
+    const paid = spend(progress, HINT_PRICE)
+    if (!paid) return
+    progress = paid
+    persist()
+    updateCoins(true)
+  }
+  p.hint = result.path.slice(0, 5)
+  p.board.showHint(p.hint[0])
+  sound.play('select')
+}
+
+async function watchForHint(): Promise<void> {
+  closeSheet()
+  platform.gameplayStop()
+  const watched = await platform.rewarded(adHooks)
+  if (play?.started) platform.gameplayStart()
+  if (watched) await runHint('video')
+  else showToast(t('noVideo'))
+}
+
+function onWin(): void {
+  const p = play
+  if (!p) return
+  p.done = true
+  platform.gameplayStop()
+  sound.play('win')
+  haptics.buzz([30, 40, 60])
+  p.board.wave()
+  let daily: { streak: number } | null = null
+  let reward: Reward
+  if (p.track === 'daily') {
+    const res = completeDaily(progress, today())
+    progress = res.progress
+    reward = { stars: 3, newStars: 0, firstClear: res.coins > 0, coins: res.coins, best: false }
+    daily = { streak: res.streak }
+  } else {
+    const before = p.list.filter((l) => l.chapter === p.level.chapter).every((l) => isCleared(progress, l.id))
+    const res = completeLevel(progress, p.level, p.session.moves)
+    progress = res.progress
+    reward = res.reward
+    const after = p.list.filter((l) => l.chapter === p.level.chapter).every((l) => isCleared(progress, l.id))
+    if (!before && after) platform.happytime()
+  }
+  p.reward = reward
+  persist()
+  setTimeout(() => {
+    if (play !== p) return
+    openSheet(resultSheet({ reward, moves: p.session.moves, opt: p.level.opt, daily, progress, canDouble: platform.adsEnabled && reward.coins > 0, hasNext: p.index + 1 < p.list.length }))
+    updateCoins(reward.coins > 0)
+    if (reward.coins > 0) setTimeout(() => sound.play('coin'), 650)
+    for (let k = 0; k < reward.stars; k++) setTimeout(() => sound.play('star', k), 360 + k * 160)
+  }, 750)
+}
+
+async function nextLevel(): Promise<void> {
+  const p = play
+  if (!p) return
+  const next = p.index + 1
+  if (next >= p.list.length) {
+    showLevels(p.track === 'docks' ? 'docks' : 'journey')
+    return
+  }
+  // Midgame ads only between levels, never in the first minutes (the platform also enforces its own gap).
+  if (p.track === 'journey' && next >= 4) await platform.midgame(adHooks)
+  openLevel(p.track, p.list, next)
+}
+
+async function doubleCoins(): Promise<void> {
+  const p = play
+  if (!p?.reward || p.doubled) return
+  const watched = await platform.rewarded(adHooks)
+  if (!watched) {
+    showToast(t('noVideo'))
+    return
+  }
+  p.doubled = true
+  progress = addCoins(progress, p.reward.coins)
+  persist()
+  updateCoins(true)
+  sound.play('coin')
+  document.querySelector('[data-action="double"]')?.remove()
+}
+
+async function openDaily(): Promise<void> {
+  if (!dailyOpen()) {
+    showToast(t('unlockAt', { n: 5 }))
+    return
+  }
+  const level = await solver.daily(today())
+  openLevel('daily', [level], 0)
+}
+
+// ---------- lists ----------
+
+function showLevels(tab: 'journey' | 'docks' = levelsTab): void {
+  leavePlay()
+  screen = 'levels'
+  levelsTab = tab === 'docks' && !docksOpen() ? 'journey' : tab
+  const list = levelsTab === 'journey' ? JOURNEY : DOCKS
+  const current = list.find((l) => !isCleared(progress, l.id))?.id ?? ''
+  app.innerHTML = levelsScreen(progress, list, levelsTab, docksOpen(), current)
+  app.querySelector('.lvlbtn.current')?.scrollIntoView({ block: 'center' })
+}
+
+function showCollection(): void {
+  leavePlay()
+  screen = 'collection'
+  app.innerHTML = collectionScreen(progress, JOURNEY, DOCKS)
+}
+
+function setSetting(key: string, value: string): void {
+  const s = { ...progress.settings }
+  if (key === 'sound') s.sound = value === 'on'
+  if (key === 'vibration') s.vibration = value === 'on'
+  if (key === 'lang') s.lang = value === 'auto' ? null : (value as Lang)
+  progress = { ...progress, settings: s }
+  persist()
+  applySettings()
+  // Re-render what is on screen in the new language or state.
+  const inPause = play !== null
+  if (screen === 'title') showTitle()
+  if (screen === 'levels') showLevels()
+  if (screen === 'collection') showCollection()
+  if (screen === 'play' && play) {
+    const label = kickerFor(play.track, play.level, play.index)
+    app.querySelector('[data-kicker]')!.textContent = label.kicker
+    app.querySelector('[data-name]')!.textContent = label.name
+    renderHud()
+  }
+  openSheet(inPause ? pauseSheet(progress) : settingsSheet(progress))
+}
+
+// ---------- input ----------
+
+app.addEventListener('click', (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action]')
+  if (!target) {
+    if ((event.target as HTMLElement).matches('[data-layer]') && play && !play.done) closeSheet()
+    return
+  }
+  const { action, id, value, key } = target.dataset
+  if (action !== 'set') sound.play('tap')
+  switch (action) {
+    case 'continue': {
+      const n = nextJourney()
+      openLevel('journey', JOURNEY, n.index)
+      break
+    }
+    case 'daily': void openDaily(); break
+    case 'docks':
+      if (!docksOpen()) showToast(t('unlockAt', { n: 30 }))
+      else openLevel('docks', DOCKS, Math.max(0, DOCKS.findIndex((l) => !isCleared(progress, l.id))))
+      break
+    case 'levels': showLevels(play?.track === 'docks' ? 'docks' : levelsTab); break
+    case 'tab': showLevels(value as 'journey' | 'docks'); break
+    case 'open': {
+      const list = id?.startsWith('d') ? DOCKS : JOURNEY
+      const index = list.findIndex((l) => l.id === id)
+      if (index >= 0 && isUnlocked(progress, list, index)) openLevel(id?.startsWith('d') ? 'docks' : 'journey', list, index)
+      break
+    }
+    case 'collection': showCollection(); break
+    case 'settings': openSheet(settingsSheet(progress)); break
+    case 'set': if (key && value) setSetting(key, value); break
+    case 'close':
+      closeSheet()
+      if (play?.started && !play.done) platform.gameplayStart()
+      break
+    case 'home': showTitle(); break
+    case 'pause':
+      if (play?.started && !play.done) platform.gameplayStop()
+      openSheet(pauseSheet(progress))
+      break
+    case 'undo': doUndo(); break
+    case 'undo-good': undoToGood(); break
+    case 'restart': doRestart(); break
+    case 'hint': void requestHint(); break
+    case 'hint-coins': closeSheet(); void runHint('coins'); break
+    case 'hint-video': void watchForHint(); break
+    case 'next': void nextLevel(); break
+    case 'replay': if (play) openLevel(play.track, play.list, play.index); break
+    case 'double': void doubleCoins(); break
+    case 'buy': {
+      const bought = buyFinish(progress, id as FinishId)
+      if (bought) {
+        progress = bought
+        persist()
+        sound.play('coin')
+        showCollection()
+      }
+      break
+    }
+    case 'equip':
+      progress = equipFinish(progress, id as FinishId)
+      persist()
+      showCollection()
+      break
+  }
+})
+
+document.addEventListener('pointerdown', () => sound.unlock(), { capture: true })
+document.addEventListener('keydown', (event) => {
+  sound.unlock()
+  if (screen !== 'play' || !play) return
+  const layer = document.querySelector('[data-layer]')
+  if (layer) {
+    if (event.key === 'Escape' && !play.done) closeSheet()
+    return
+  }
+  const dirs: Record<string, 'up' | 'down' | 'left' | 'right'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
+  const wasd: Record<string, 'up' | 'down' | 'left' | 'right'> = { w: 'up', s: 'down', a: 'left', d: 'right' }
+  const k = event.key.length === 1 ? event.key.toLowerCase() : event.key
+  if (dirs[k]) {
+    event.preventDefault()
+    play.board.key(dirs[k], event.shiftKey)
+  } else if (wasd[k]) {
+    play.board.key(wasd[k], true)
+  } else if (k === 'Tab') {
+    event.preventDefault()
+    play.board.cycleSelection()
+  } else if (k === 'z' || k === 'Backspace') {
+    doUndo()
+  } else if (k === 'r') {
+    doRestart()
+  } else if (k === 'h') {
+    void requestHint()
+  } else if (k === 'Escape' || k === 'p') {
+    if (play.started && !play.done) platform.gameplayStop()
+    openSheet(pauseSheet(progress))
+  }
+})
+
+window.addEventListener('resize', () => {
+  const now = window.innerHeight > window.innerWidth
+  if (play && now !== portrait) {
+    portrait = now
+    play.board.load(play.session, progress.finish, portrait)
+    if (play.hint.length) play.board.showHint(play.hint[0])
+  } else {
+    portrait = now
+    play?.board.fit()
+  }
+  if (screen === 'title') demoView?.fit()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && play?.started && !play.done) platform.gameplayStop()
+  else if (!document.hidden && play?.started && !play.done && !document.querySelector('[data-layer]')) platform.gameplayStart()
+})
+
+async function boot(): Promise<void> {
+  await platform.init()
+  applySettings()
+  sound.setForcedMute(platform.forcedMute())
+  platform.onForcedMuteChange((muted) => sound.setForcedMute(muted))
+  showTitle()
+  platform.loadingStop()
+}
+
+if (import.meta.env.DEV) {
+  ;(window as unknown as { __lockstone: unknown }).__lockstone = {
+    state: () => ({ screen, level: play?.level.id ?? null, moves: play?.session.moves ?? 0, won: play ? sessionWon(play.session) : false }),
+    progress: () => progress,
+  }
+}
+
+void boot()

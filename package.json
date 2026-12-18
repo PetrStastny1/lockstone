@@ -1,0 +1,26 @@
+{
+  "name": "lockstone",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:crazygames": "vite build --mode crazygames --outDir submission/build-crazygames --emptyOutDir",
+    "build:crazygames-full": "vite build --mode crazygames-full --outDir submission/build-crazygames-full --emptyOutDir",
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "lint": "oxlint --deny-warnings src e2e tools",
+    "test": "node --test \"src/**/*.test.ts\" \"tools/**/*.test.ts\"",
+    "test:e2e": "playwright test",
+    "levels": "node tools/levels/build.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.7",
+    "lucide-static": "^1.94.0",
+    "oxlint": "^1.95.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.8"
+  }
+}

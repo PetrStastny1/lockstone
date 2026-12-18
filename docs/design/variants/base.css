@@ -1,0 +1,52 @@
+/* Shared mock structure; each variant styles it. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { -webkit-user-select: none; user-select: none; overflow: hidden; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.ic { width: 22px; height: 22px; flex: none; }
+.ic.tiny { width: 14px; height: 14px; vertical-align: -2px; }
+.screen { height: 100vh; display: flex; flex-direction: column; }
+.topbar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; min-height: 64px; }
+.grow { flex: 1; }
+.iconbtn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 8px; border-radius: 18px; }
+.coin { width: 18px; height: 18px; border-radius: 50%; display: inline-block; }
+.lvl { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.hud { display: flex; justify-content: space-between; align-items: center; padding: 0 20px 8px; }
+.stat { display: flex; flex-direction: column; align-items: center; min-width: 64px; }
+.stars { display: flex; gap: 4px; align-items: center; }
+.stars i { width: 20px; height: 20px; display: inline-block; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.stage { flex: 1; display: grid; place-items: center; min-height: 0; position: relative; }
+.tray { --pad: 14px; position: relative; padding: var(--pad); }
+.grid { display: grid; grid-template-columns: repeat(var(--w), var(--cell)); grid-template-rows: repeat(var(--h), var(--cell)); }
+.cell { position: relative; }
+.tile { position: absolute; inset: 3px; display: grid; place-items: center; }
+.pad { position: absolute; pointer-events: none; width: var(--cell); height: var(--cell);
+  left: calc(var(--pad) + var(--x) * var(--cell)); top: calc(var(--pad) + var(--y) * var(--cell)); }
+.pad::before, .pad::after, .pad b::before, .pad b::after { content: ''; position: absolute; width: 26%; height: 26%; border: 0 solid currentColor; }
+.pad::before { left: 2px; top: 2px; border-left-width: var(--bw, 4px); border-top-width: var(--bw, 4px); border-top-left-radius: var(--br, 8px); }
+.pad::after { right: 2px; top: 2px; border-right-width: var(--bw, 4px); border-top-width: var(--bw, 4px); border-top-right-radius: var(--br, 8px); }
+.pad b::before { left: 2px; bottom: 2px; border-left-width: var(--bw, 4px); border-bottom-width: var(--bw, 4px); border-bottom-left-radius: var(--br, 8px); }
+.pad b::after { right: 2px; bottom: 2px; border-right-width: var(--bw, 4px); border-bottom-width: var(--bw, 4px); border-bottom-right-radius: var(--br, 8px); }
+.pad.c0 { color: var(--c0); } .pad.c1 { color: var(--c1); } .pad.c2 { color: var(--c2); }
+@media (min-width: 900px) { .topbar, .hud, .controls, .menu, .hero { zoom: 1.35; } }
+.lockmark { position: absolute; display: grid; place-items: center; }
+.arrow { position: absolute; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+  left: calc(var(--pad) + var(--x) * var(--cell) + var(--cell) / 2 - 22px); top: calc(var(--pad) + var(--y) * var(--cell) + var(--cell) / 2 - 22px); }
+.arrow.right { transform: translateX(calc(var(--cell) * .62)); }
+.arrow.left { transform: translateX(calc(var(--cell) * -.62)) rotate(180deg); }
+.arrow.up { transform: translateY(calc(var(--cell) * -.62)) rotate(-90deg); }
+.arrow.down { transform: translateY(calc(var(--cell) * .62)) rotate(90deg); }
+.controls { display: flex; justify-content: center; gap: 12px; padding: 12px 16px 24px; }
+.ctl { min-width: 96px; height: 56px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; padding: 0 16px; }
+.ctl em { font-style: normal; display: inline-flex; align-items: center; gap: 4px; }
+.ctl em .coin { width: 14px; height: 14px; }
+.hero { text-align: center; padding: 8px 16px; }
+.menu { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 28px; }
+.menu .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.primary { height: 72px; display: flex; align-items: center; justify-content: center; gap: 14px; border-radius: 20px; }
+.primary span, .secondary span { display: flex; flex-direction: column; align-items: flex-start; }
+.secondary { min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 16px; }
+.secondary span { align-items: center; }
+.title .stage { flex: 1; }
+.title .arrow { display: none; }

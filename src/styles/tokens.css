@@ -1,0 +1,73 @@
+/* Lockstone design tokens — the only source of colours, type, spacing and motion (docs/design/STYLE.md). */
+:root {
+  --bg: #efe8dc;
+  --bg-2: #e6dccb;
+  --bg-hi: #f7f2e8;
+  --ink: #2b241d;
+  --ink-2: #6f6253;
+  --line: #d6cab6;
+  --surface: #fffaf2;
+  --scrim: #2b241d66;
+  --tray: #cbbda6;
+  --tray-deep: #b9a98f;
+  --well: #a8977c;
+  --wall: #3f4448;
+  --wall-2: #4a5055;
+  --c0: #e5a21f;
+  --c0-hi: #ffd27a;
+  --c0-lo: #a86e0c;
+  --c1: #17867f;
+  --c1-hi: #4cc2b8;
+  --c1-lo: #0c5c57;
+  --c2: #2f3e8f;
+  --c2-hi: #6b7bd6;
+  --c2-lo: #1d2763;
+  --brass: #b38a3e;
+  --brass-hi: #ffe7a6;
+  --accent: #1f6f68;
+  --accent-ink: #ffffff;
+  --danger: #a34a2a;
+
+  /* Tile finish (Ivory by default; finishes override these on .board) */
+  --tile-hi: #fffdf8;
+  --tile: #fbf7ef;
+  --tile-lo: #e4d9c6;
+  --tile-edge: #d4c6ae;
+  --groove: #b9a98f;
+  --tile-grain: none;
+
+  --font-ui: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2rem;
+  --s7: 3rem;
+
+  --r-btn: 1rem;
+  --r-sheet: 1.5rem;
+  --r-tray: 1.375rem;
+
+  --shadow-soft: 0 1px 0 #fff inset, 0 2px 6px #5a463626;
+  --shadow-lift: 0 10px 24px -10px #5a463688;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-slide: 110ms;
+  --t-step: 70ms;
+  --t-sheet: 220ms;
+}
+
+.board.finish-slate { --tile-hi: #8f979c; --tile: #6c757b; --tile-lo: #545c61; --tile-edge: #3c4246; --groove: #3a4044; }
+.board.finish-walnut { --tile-hi: #a7774f; --tile: #87593a; --tile-lo: #6c452b; --tile-edge: #523320; --groove: #4b2f1c;
+  --tile-grain: repeating-linear-gradient(100deg, #ffffff08 0 3px, #0000000d 3px 7px); }
+.board.finish-terrazzo { --tile-hi: #f6f1e8; --tile: #ebe4d8; --tile-lo: #d8cfbf; --tile-edge: #c5b9a4; --groove: #b0a48c;
+  --tile-grain: radial-gradient(circle at 22% 30%, #c96e4c 0 2px, #0000 2.5px), radial-gradient(circle at 70% 64%, #5c7a74 0 2.5px, #0000 3px), radial-gradient(circle at 44% 80%, #a79f8f 0 1.5px, #0000 2px), radial-gradient(circle at 82% 22%, #d9a33a 0 1.5px, #0000 2px); }
+.board.finish-jade { --tile-hi: #b7dccb; --tile: #7fb8a0; --tile-lo: #5d987f; --tile-edge: #457a64; --groove: #3d6b58; }
+.board.finish-obsidian { --tile-hi: #4b4f5a; --tile: #2c2f37; --tile-lo: #1f2128; --tile-edge: #111217; --groove: #0b0c10; }
+.board.finish-brass { --tile-hi: #f3dc9e; --tile: #d4b061; --tile-lo: #b38a3e; --tile-edge: #8a6626; --groove: #7d5c22; }
+.board.finish-marble { --tile-hi: #ffffff; --tile: #f1efec; --tile-lo: #dcd8d2; --tile-edge: #c4bfb6; --groove: #a9a39a;
+  --tile-grain: linear-gradient(125deg, #0000 40%, #9a948b33 41%, #0000 43%, #0000 62%, #9a948b26 63%, #0000 65%); }
