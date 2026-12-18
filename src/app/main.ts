@@ -100,8 +100,12 @@ const today = () => dayKey(Date.now())
 const hoursToNextDaily = () => Math.max(1, Math.ceil((86_400_000 - (Date.now() % 86_400_000)) / 3_600_000))
 const dailyOpen = () => isCleared(progress, DAILY_UNLOCK)
 
+/** The player hears once per visit that progress is not being saved (quota full, storage blocked); play goes on. */
+let saveWarned = false
 function persist(): void {
-  saveProgress(store, progress)
+  if (saveProgress(store, progress) || saveWarned) return
+  saveWarned = true
+  showToast(t('saveFailed'))
 }
 
 function applyTheme(): void {

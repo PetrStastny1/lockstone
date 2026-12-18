@@ -108,5 +108,6 @@
   "continueLevel": "Pokračovat · Úroveň {n}",
   "confirmBuy": "Koupit {name} za {n} mincí?",
   "buyBtn": "Koupit",
-  "cancel": "Zrušit"
+  "cancel": "Zrušit",
+  "saveFailed": "Postup se teď v tomto prohlížeči nedá uložit. Hrát můžeš dál."
 }

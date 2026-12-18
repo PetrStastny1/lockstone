@@ -5,7 +5,7 @@ import type { Level } from '../logic/rules.ts'
 import levels from '../../content/levels.json' with { type: 'json' }
 
 const LEVELS = levels as Level[]
-import { SAVE_KEY, loadProgress, oldUnlocks, parseProgress, saveProgress, type KeyValueStore } from './save.ts'
+import { SAVE_KEY, browserStore, loadProgress, oldUnlocks, parseProgress, saveProgress, type KeyValueStore } from './save.ts'
 
 const memory = (): KeyValueStore & { data: Map<string, string> } => {
   const data = new Map<string, string>()
@@ -111,4 +111,27 @@ test('version 2 -> 3: Continue goes on after the furthest cleared level; used Jo
 test('a version 3 save keeps only well-formed opened level ids', () => {
   const p = parseProgress(JSON.stringify({ ...freshProgress(), opened: ['j41', 'd11', 'j41', 'x', 3, 'chapter-1'] }))
   assert.deepEqual(p.opened, ['j41', 'd11'])
+})
+
+test('a store that refuses writes (full quota) still loads the saved progress; the failed save is reported', () => {
+  const saved = { ...freshProgress(), coins: 340, stars: { j1: 3 as const, j2: 2 as const } }
+  const full = {
+    getItem: (k: string) => (k === SAVE_KEY ? JSON.stringify(saved) : null),
+    setItem: () => {
+      throw new DOMException('quota', 'QuotaExceededError')
+    },
+  }
+  const store = browserStore(() => full)
+  assert.ok(store)
+  assert.deepEqual(loadProgress(store), saved)
+  assert.equal(saveProgress(store, { ...saved, coins: 400 }), false)
+})
+
+test('a store that cannot even be read (blocked storage) gives no store', () => {
+  assert.equal(
+    browserStore(() => {
+      throw new DOMException('denied', 'SecurityError')
+    }),
+    null,
+  )
 })

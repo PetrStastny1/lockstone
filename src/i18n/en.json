@@ -108,5 +108,6 @@
   "continueLevel": "Continue · Level {n}",
   "confirmBuy": "Buy {name} for {n} coins?",
   "buyBtn": "Buy",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "saveFailed": "Progress can't be saved in this browser right now. You can keep playing."
 }

@@ -123,13 +123,15 @@ export function saveProgress(store: KeyValueStore | null, progress: Progress): b
   }
 }
 
-/** localStorage when the browser allows it at all. */
-export function browserStore(): KeyValueStore | null {
+/**
+ * localStorage whenever it can be read. Writing is not probed: a full quota (or a read-only store) must not hide the
+ * progress that is already saved; a refused write shows up as `saveProgress` returning false.
+ */
+export function browserStore(open: () => KeyValueStore = () => window.localStorage): KeyValueStore | null {
   try {
-    const probe = '__lockstone_probe__'
-    window.localStorage.setItem(probe, '1')
-    window.localStorage.removeItem(probe)
-    return window.localStorage
+    const store = open()
+    store.getItem(SAVE_KEY)
+    return store
   } catch {
     return null
   }
