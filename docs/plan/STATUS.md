@@ -1,5 +1,6 @@
 # STATUS
-- Goal: Lockstone v1 (PLAN.md). Repo /home/claude/slide-blocks, branch release/lockstone-v1 (local only, no remote).
-- Done: design gate (A chosen, k potvrzení), build v1, 195 levels, tests green, critic passes (core works; ODESLAT after consent), covers, videos, submission package.
-- Waiting on Petr: confirmations in docs/decisions/LOG.md; consent to submit (portal-submit).
-- Open minors: see docs/plan/REPORT.md.
+- Goal: Lockstone v1 (PLAN.md) + fixes from the independent critic (`/home/claude/research/lockstone-kritika.md`, verdict NEODESÍLAT).
+- Repo /home/claude/slide-blocks, branch `fix/critic-v1` (local only, from `release/lockstone-v1`; not merged, not pushed).
+- Done on the branch: onboarding arc, Docks from level 8 with readable lanes, stars vs smart-move par, deeper Journey generation, economy rebalance, Enter = Next, collection prompt once, chapter title at 360 px, livelier Atelier + paid Noir, new covers and videos, tests for the new guarantees.
+- Waiting on Petr: new look and Noir (before/after `/mnt/user-data/outputs/lockstone-vzhled-pred-po.jpg`), economy numbers, then a fresh critic pass before any submission.
+- Open: see docs/plan/REPORT.md.
