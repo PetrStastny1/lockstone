@@ -4,6 +4,13 @@ const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js'
 const MIDGAME_GAP_MS = 3 * 60_000
 /** A script or init that never settles must not keep the game on a blank page: after this the game runs locally. */
 const SDK_TIME_LIMIT_MS = 5_000
+/**
+ * An ad that never reports adFinished/adError must not keep the game muted and locked. Without adStarted the
+ * request is given up after AD_START_LIMIT_MS, a started ad after AD_PLAY_LIMIT_MS. Either way the result is
+ * "not watched": no reward, the sound comes back, and every later callback of that ad is ignored.
+ */
+export const AD_START_LIMIT_MS = 15_000
+export const AD_PLAY_LIMIT_MS = 120_000
 
 interface AdCallbacks {
   adStarted: () => void
@@ -67,20 +74,33 @@ export function crazyGamesPlatform(
         return
       }
       let begun = false
-      sdk.ad.requestAd(type, {
-        adStarted: () => {
-          begun = true
-          hooks.started()
-        },
-        adFinished: () => {
-          if (begun) hooks.ended()
-          resolve(true)
-        },
-        adError: () => {
-          if (begun) hooks.ended()
-          resolve(false)
-        },
-      })
+      let settled = false
+      let limit: ReturnType<typeof setTimeout> | undefined
+      const finish = (watched: boolean) => {
+        if (settled) return
+        settled = true
+        clearTimeout(limit)
+        if (begun) hooks.ended()
+        resolve(watched)
+      }
+      limit = setTimeout(() => finish(false), AD_START_LIMIT_MS)
+      try {
+        sdk.ad.requestAd(type, {
+          adStarted: () => {
+            // Too late: the game already took its sound and controls back.
+            if (settled || begun) return
+            begun = true
+            clearTimeout(limit)
+            limit = setTimeout(() => finish(false), AD_PLAY_LIMIT_MS)
+            hooks.started()
+          },
+          adFinished: () => finish(true),
+          adError: () => finish(false),
+        })
+      } catch {
+        // A throwing SDK must not leave the ad open.
+        finish(false)
+      }
     })
 
   return {

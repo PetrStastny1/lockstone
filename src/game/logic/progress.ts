@@ -110,12 +110,18 @@ export function completeLevel(progress: Progress, level: Level, moves: number): 
 }
 
 /**
+ * The puzzle of day `key` is already settled: that day or a later one was claimed. True for a clock turned back too,
+ * so every screen treats such a day as claimed, never as a fresh offer.
+ */
+export const dailySettled = (progress: Progress, key: string): boolean => progress.daily.last !== null && key <= progress.daily.last
+
+/**
  * Daily solve: coins only for the first solve of the day; the streak continues from yesterday. A day older than the
  * last claimed one pays nothing and changes nothing (a clock turned back and forth must not pay a day twice).
  */
 export function completeDaily(progress: Progress, key: string): { progress: Progress; coins: number; streak: number } {
   const { daily } = progress
-  if (daily.last !== null && key <= daily.last) return { progress, coins: 0, streak: daily.streak }
+  if (dailySettled(progress, key)) return { progress, coins: 0, streak: daily.streak }
   const streak = daily.last === previousDay(key) ? daily.streak + 1 : 1
   const coins = DAILY_COINS + Math.min(DAILY_STREAK_MAX, DAILY_STREAK_BONUS * (streak - 1))
   return {

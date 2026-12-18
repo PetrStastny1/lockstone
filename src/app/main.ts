@@ -14,6 +14,7 @@ import {
   collectPrompt,
   equipTheme,
   completeDaily,
+  dailySettled,
   completeLevel,
   continueIndex,
   equipFinish,
@@ -176,12 +177,14 @@ function showTitle(): void {
   screen = 'title'
   const next = nextJourney()
   const streak = liveStreak(progress, today())
+  // A clock set back before the last claimed day: shown as claimed (completeDaily would pay nothing), not as an offer.
+  const settled = dailySettled(progress, today())
   app.innerHTML = titleScreen({
     progress,
     next,
     dailyOpen: dailyOpen(),
-    dailySolved: progress.daily.last === today(),
-    dailyLabel: progress.daily.last === today() ? t('solvedToday', { h: hoursToNextDaily() }) : streak > 0 ? t('streakDays', { n: streak }) : t('streakNone'),
+    dailySolved: settled,
+    dailyLabel: progress.daily.last === today() ? t('solvedToday', { h: hoursToNextDaily() }) : settled ? t('dailyClaimed') : streak > 0 ? t('streakDays', { n: streak }) : t('streakNone'),
     streak,
   })
   void runDemo()

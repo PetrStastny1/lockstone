@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { HINT_PRICE, buyFinish, buyTheme, collectPrompt, completeDaily, completeLevel, equipFinish, equipTheme, freshProgress, isUnlocked, liveStreak, nextFinish, seals, spend } from './progress.ts'
+import { HINT_PRICE, buyFinish, buyTheme, collectPrompt, completeDaily, completeLevel, dailySettled, equipFinish, equipTheme, freshProgress, isUnlocked, liveStreak, nextFinish, seals, spend } from './progress.ts'
 import type { Level } from './rules.ts'
 
 const level = (id: string, opt = 20, chapter = 1, par = opt): Level => ({ id, mode: 'journey', w: 2, h: 1, rows: ['A_'], targets: [1], opt, par, solution: [], chapter })
@@ -86,6 +86,17 @@ test('a daily older than the last claimed one pays nothing and keeps the last da
   }
   // Clock back to the 10th, claim, clock forward again: the 18th stays claimed and the 19th still continues the streak.
   assert.deepEqual([completeDaily(d18, '2026-12-19').coins, completeDaily(d18, '2026-12-19').streak], [35, 3])
+})
+
+test('dailySettled marks the last claimed day and every earlier one, so a turned-back clock sees no open offer', () => {
+  assert.equal(dailySettled(freshProgress(), '2026-12-18'), false)
+  const d18 = completeDaily(freshProgress(), '2026-12-18').progress
+  for (const key of ['2026-12-18', '2026-12-17', '2025-01-01']) {
+    assert.equal(dailySettled(d18, key), true, key)
+    assert.equal(completeDaily(d18, key).coins, 0, key)
+  }
+  assert.equal(dailySettled(d18, '2026-12-19'), false)
+  assert.ok(completeDaily(d18, '2026-12-19').coins > 0)
 })
 
 test('levels unlock in order and chapter seals need every level', () => {

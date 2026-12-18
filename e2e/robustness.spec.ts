@@ -54,3 +54,20 @@ test('a daily started before midnight and solved after it is settled as that day
   await expect(page.locator('[data-layer] .sheet')).toContainText('Daily solved')
   expect((await saved(page)).daily).toEqual({ last: '2026-12-18', streak: 6, best: 6 })
 })
+
+test('after the clock is set back before the last claimed daily, the title shows it as solved, not as an offer', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-15T10:00:00Z') })
+  await page.goto('/')
+  await page.evaluate((d) => localStorage.setItem('lockstone.save.v1', d), save({ stars: cleared(all.slice(0, 6).map((l) => l.id)), daily: { last: '2026-12-18', streak: 3, best: 3 } }))
+  await page.reload()
+  const daily = page.locator('[data-action="daily"]')
+  await expect(daily).toContainText('Already solved')
+  await expect(daily.locator('.bubble.ok')).toBeVisible()
+  await expect(daily).not.toContainText('Start a streak')
+  await expect(daily).toHaveAttribute('aria-label', /Already solved/)
+  // Playing it anyway pays nothing and leaves the claimed day and the streak alone.
+  await daily.click()
+  await tapAll(page, dailyLevel('2026-12-15').solution)
+  await expect(page.locator('[data-layer] .sheet')).toContainText('Daily solved')
+  expect(await saved(page)).toMatchObject({ coins: 60, daily: { last: '2026-12-18', streak: 3 } })
+})
