@@ -91,3 +91,54 @@ Po (par v Přístavech = optimum; sloupec par u kapitoly 3 Přístavů ukazuje p
 - Kritik #9 (prázdná plocha vlevo na desktopu) a #10 (odpočet denní hádanky, návrat do Cesty) zůstávají.
 - Generování kapitol 6 a 10 trvá 10–14 min (přísné filtry).
 - Ekonomika a vzhled k potvrzení Petrem.
+
+## Opravy po 2. kritice (větev `fix/critic-v1`, 18. 12. 2026)
+
+Zdroj: `/home/claude/research/lockstone-kritika-2.md` (verdikt NEODESÍLAT, těsně). Větev je na originu, nic se nemergovalo ani neodesílalo.
+
+### Co se změnilo
+- **Obálky (major 1):** nový motiv je přístav 4×3 v Noir. Má 12 velkých kostek, asi 60 % slotů je zamčených, zámek je přes polovinu kostky a poslední zámek září. Pozadí je tmavá břidlice a název má dva řádky („stone“ jantarově). Čtyři varianty jsem porovnal ve 240 px: `submission/covers-compare-240.jpg` = `/mnt/user-data/outputs/lockstone-obalky-v2.jpg`. Zdůvodnění je v LOG.md. Generuje se přes `tools/capture/cover.html?v=…` a `tools/capture/covers-compare.ts`.
+- **Videa:** obálka, pak přístav v Noir (první zámek do 0,3 s), úroveň Cesty a nakonec přístav, který skončí na 3★. Každý úsek je natočený zvlášť a sestříhaný, takže ve videu není žádné menu. Délka je asi 17–18 s.
+- **Rozhodnutí o pořadí něco stojí (major 2):** kapitola 1 zůstává shovívavá. Od kapitoly 2 a v denní hádance se slepá ulička ukáže až po 3 dalších tazích, nebo hned po stisku Rady (zdarma). Tahy vrácené přes Zpět i „Vrátit na poslední dobrý tah“ se počítají do hvězd (u počítadla „+N“). Limit tahů počítá jen tahy na desce, takže hráče nic nezablokuje. Pravidla jsou v `src/game/logic/assist.ts`.
+- **Rada:** ukáže celou cestu k dalšímu zámku a pořadí zamykání jako barevné čipy. Na kapitolu je jedna rada zdarma. Rada stojí 50 mincí, ale nejvýš 10 za každý zbývající tah.
+- **Desktop:** HUD a tlačítka jsou u desky, na 1440×900 asi 30 px od ní (e2e). Titulní obrazovka je svisle vycentrovaná.
+- **Denní hádanka:** na dlaždici je „Další za N h“. Výsledek ukáže sérii a „Další hádanka za N h“ a jako hlavní akci nabídne „Pokračovat · Úroveň N“.
+- **Drobnosti:** nákup nad 200 mincí se potvrzuje. Výchozí vzhled se jmenuje „Klasika“. Řádek „čeká v Kolekci“ zmizel. Poslední úroveň už nemá dvakrát „Úrovně“. Store text uvádí „150 solver-checked levels plus 45 Docks“ a pauzu na P místo Esc. Na úzkém telefonu se ceník rady vejde.
+
+### Simulace naivního hráče (`node tools/levels/assist-sim.ts`)
+Hráč doručuje náklady jeden po druhém chytrými tahy a první pořadí volí náhodně. Když zamkne špatně, zaplatí podle pravidel a dohraje nejlepším naivním pořadím. Sloupce s odhady: „low“ vrací jen zamykací tah a tahy navíc, „likely“ přesně simuluje „vrátit na poslední dobrý tah“ (těsně před zámek) a „high“ vrací celé špatné doručení.
+
+| kap. | jen oklikou | špatná první volba % | správná volba → 3★ % | po špatné volbě dřív 3/2/1★ % | teď low | teď likely | teď high |
+|---|---|---|---|---|---|---|---|
+| 1 | 2 | 46 | 100 | 100/0/0 | 100/0/0 | 100/0/0 | 100/0/0 |
+| 2 | 3 | 69 | 57 | 91/6/2 | 0/96/4 | 0/83/17 | 0/57/43 |
+| 3 | 3 | 57 | 100 | 100/0/0 | 0/100/0 | 6/56/38 | 0/19/81 |
+| 4 | 3 | 67 | 54 | 94/2/4 | 0/96/4 | 0/71/29 | 0/38/63 |
+| 5 | 3 | 63 | 50 | 88/8/5 | 0/93/8 | 10/63/28 | 0/43/57 |
+| 6 | 5 | 54 | 91 | 92/8/0 | 0/100/0 | 8/85/8 | 0/46/54 |
+| 7 | 15 | – | – | – | – | – | – |
+| 8 | 7 | 67 | 63 | 94/3/3 | 0/94/6 | 0/47/53 | 0/22/78 |
+| 9 | 3 | 74 | 74 | 98/2/0 | 0/100/0 | 4/79/17 | 0/62/38 |
+| 10 | 5 | 72 | 65 | 95/2/2 | 0/98/2 | 0/60/40 | 0/44/56 |
+
+- Dřív chyba v pořadí nestála nic: 88–100 % hráčů po ní pořád dostalo 3★. Teď jedna chyba stojí zhruba jednu hvězdu, v těžších kapitolách (3, 8) často dvě.
+- Hratelnost hvězd se nezměnila: par je stejný a správné pořadí dává 3★ jako dřív. Křivka obtížnosti je taky stejná, úrovně se negenerovaly znovu.
+- 6 tahů navíc (číslo z kritiky) by stálo dvě hvězdy ve většině kapitol, proto jsem zvolil 3.
+
+### Ekonomika (`node tools/economy/simulate.ts`)
+| profil | mince po 15 | 50 | 100 | 150 | 195 | rady zdarma + koupené / chtěné |
+|---|---|---|---|---|---|---|
+| pečlivý | 202 | 600 | 999 | 1577 | 2052 | 12 + 14 / 26 |
+| průměrný | 81 | 334 | 558 | 752 | 701 | 13 + 37 / 50 |
+| slabší | 63 | 111 | 48 | 251 | 35 | 13 + 44 / 75 |
+
+Slabší hráč dřív dostal 44 rad ze 75, teď 57. Každá rada navíc ukáže mnohem víc než dřív. Příjem z úrovní se neměnil.
+
+### Kontroly
+- lint a typecheck OK, unit 44/44, e2e 16/16 (E2E_PORT=43651), build `dist/` a oba CG buildy OK, ZIPy přebalené (Basic: 5 souborů, 149 kB).
+- Nové testy: pravidla pomoci, cena vracení, plán rady, cena rady, rada zdarma, uložení `freeHints` (unit) a pozdní varování, rada na mrtvé linii zdarma, rada s pořadím a cestou k zámku, rozložení na 1440×900, denní výsledek s odpočtem a „Pokračovat“, potvrzení nákupu (e2e).
+
+### Otevřené
+- Kritik #3: kapitola 1 je pořád stejnorodá (L4–L15). Oprava potřebuje přegenerovat úrovně.
+- Uložení se změnilo (pole `freeHints`), proto podle pravidel kitu potřebuje review na Opusu a druhý názor Codexu. V této session to nešlo.
+- Krátké 3. kolo kritika: obálka v mřížce a 10 minut hry od kapitoly 2.
