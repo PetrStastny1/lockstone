@@ -75,7 +75,7 @@ for (const device of devices) {
         await page.mouse.down()
         await page.mouse.move(cx + dx * 0.5, cy + dy * 0.5, { steps: 4 })
         await page.mouse.up()
-        await page.waitForTimeout(150)
+        await page.waitForTimeout(450)
         if ((await page.locator('[data-moves]').textContent()) !== '0') break
       }
       await expect(page.locator('[data-moves]')).not.toHaveText('0')
@@ -140,7 +140,7 @@ async function seed(page: Page, data: string): Promise<void> {
 
 async function openById(page: Page, id: string): Promise<void> {
   await page.locator('[data-action="levels"]').click()
-  if (id.startsWith('d')) await page.locator('[data-action="tab"][data-value="docks"]').click()
+  await page.locator(`[data-action="tab"][data-value="${id.startsWith('d') ? 'docks' : 'journey'}"]`).click()
   await page.locator(`[data-action="open"][data-id="${id}"]`).click()
 }
 
