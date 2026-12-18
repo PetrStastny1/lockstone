@@ -51,3 +51,15 @@ Phone portrait: top bar → HUD row → board (transposed to portrait) → contr
 
 ## Portals
 No custom fullscreen button, `user-select:none`, safe-area padding, readable at DPR 1 in 800×450 iframe (min caption 12 px), English default.
+
+## v1.1 — livelier Atelier and Noir (2026-12-18, Petr: Atelier "not bad, just boring"; poster rejected)
+Same direction, more life; every value is a token in `src/styles/tokens.css` (reskin = edit tokens only).
+- Page: warmer paper `--bg` #f5e7d0 → `--bg-2` #ead3b1 with two soft glows (`--bg-glow`, amber bottom right, teal left).
+- Tray: caramel wood `--tray` #dcbf95 / `--tray-deep` #c49e6c, darker floor `--well` #8a6b4c.
+- Gap: its own lit recess (`.gapcell`, `--gap-bg`, `--gap-shadow`: deep inner shadow, warm rim light) that follows the empty cell, so it is found at a glance.
+- Cargo: more saturated, still split by lightness: amber #f29e00 (light), teal #00998c (mid), indigo #3040c0 (dark); bottom edge per colour (`--cN-edge`).
+- Depth: 4 px bevel edge (`--bevel`), inner highlight (`--tile-bevel`), soft two-layer drop shadow (`--tile-drop`).
+- Juice: single slides settle with a slight overshoot (`--ease-slide`, 150 ms); lock = snap (scale 1.12 → 0.84 → 0.92), shine sweep across the tile, 22-particle burst, brass ring, tray nudge, lock sound; 3★ result adds a star burst.
+- Docks: lanes are coloured sockets in the cells (`--socket-mix`), numbered badges (`--slot-edge`), pulsing corner brackets on the next slot, exit gates with a chevron inside the rim (`--dock-rim`, `--dock-gutter`). Nothing is drawn across other tiles.
+- **Noir** (`[data-theme='noir']`, 400 coins in the Collection): mid-dark slate page #36404c, tray #5b6878 lighter than the page, pale slate tiles #b9c4d0, a light blue-grey gap recess with a blue rim light, bright cargo (amber #ffae1a, teal #12c2ae, indigo #5465f0). Not near-black.
+- Before/after: `/mnt/user-data/outputs/lockstone-vzhled-pred-po.jpg`.

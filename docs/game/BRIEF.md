@@ -24,7 +24,7 @@ A full tray of stone tiles with exactly one gap: slide tiles into the gap to car
 5. **Lock rule (key rule):** the moment a cargo tile stops on its own pad it locks forever. A locked tile is a wall: it cannot move and the gap cannot pass it. A cargo tile on another colour's pad does not lock.
 6. Win: every cargo tile is locked.
 7. **Move limit** (some later levels, shown as `moves / limit`): when the limit is reached without a win, the level stops and offers Undo or Retry. Undo always works and gives the move back.
-8. **Docks mode** (unlocks after Journey level 30): every tile is coloured (2–3 colours, no plain tiles). Each colour has an **exit** in the rim of the tray and a **dock lane** of slots running from the exit inward (as many slots as tiles of that colour). A tile of the lane's colour locks only when it reaches the lane's **next free slot** (the slot at the exit first, then inward). Other tiles may pass through lane cells. Win: every lane full. Nothing ever leaves the board, so the board always keeps exactly one gap (this is the difference from "slide-to-exit" games such as Block Puzzle Slide – Block Jam where blocks disappear and space opens up).
+8. **Docks mode** (unlocks after Journey level 8; clearing level 8 offers it as the primary action): every tile is coloured (2–3 colours, no plain tiles). Each colour has an **exit** in the rim of the tray and a **dock lane** of slots running from the exit straight inward, turning at most twice (straight only in the first three docks), as many slots as tiles of that colour. Lanes are drawn as coloured, numbered sockets in the tray cells (never as lines over other tiles); the next slot pulses. A tile of the lane's colour locks only when it reaches the lane's **next free slot** (the slot at the exit first, then inward). Other tiles may pass through lane cells. Win: every lane full. Nothing ever leaves the board, so the board always keeps exactly one gap (this is the difference from "slide-to-exit" games such as Block Puzzle Slide – Block Jam where blocks disappear and space opens up).
 
 ## Controls
 
@@ -38,37 +38,38 @@ A full tray of stone tiles with exactly one gap: slide tiles into the gap to car
 ## Help
 
 - **Stuck detection:** after each move a worker checks whether the level can still be finished. If not, a gentle bar says "No way to finish from here" with **Undo to last good position** (free).
-- **Hint:** shows the next 5 optimal moves one by one (highlight and arrow on the tile). Costs 20 coins; in the Full Launch build also available for a rewarded ad (alternative to coins). On Basic Launch coins only.
+- **Hint:** shows the next 5 optimal moves one by one (highlight and arrow on the tile). Costs 50 coins; in the Full Launch build also available for a rewarded ad (alternative to coins). On Basic Launch coins only.
 
 ## Rewards
 
-- **Stars** vs. solver optimum: 3★ at ≤ optimum, 2★ at ≤ optimum + max(4, ⌈optimum × 0.25⌉), otherwise 1★.
-- **Coins** (the only currency): first completion +10, each newly earned star +5, daily puzzle +30 plus streak bonus (+5 per streak day, max +50). Start with 40 coins.
-- **Collection — tile finishes** (cosmetic only, never easier): Ivory (free), Slate 50, Walnut 100, Terrazzo 150, Jade 200, Obsidian 300, Brass 400, Marble 500. Result sheet shows progress to the next finish.
+- **Stars** vs. **par**, the smart-move target: the moves a player who only swipes needs in the best delivery order (or the smart-move optimum when no direct order works; in Docks par = optimum, because every slide is a smart move). 3★ at ≤ par, 2★ at ≤ par + max(4, ⌈par × 0.25⌉), otherwise 1★. Solving in the absolute optimum adds a **Perfect** badge. Move limits are par + max(3, ⌈par × 0.12⌉).
+- **Coins** (the only currency): first completion +5, each newly earned star +3 (max 14 a level), daily puzzle +25 plus streak bonus (+5 per streak day, max +25). Start with 60 coins. Simulation: `node tools/economy/simulate.ts`.
+- **Collection — board themes**: Atelier (free) and Noir (mid-dark slate, 400 coins).
+- **Collection — tile finishes** (cosmetic only, never easier): Ivory (free), Slate 80, Walnut 160, Terrazzo 250, Jade 350, Obsidian 450, Brass 550, Marble 700. Result sheet shows progress to the next finish; "ready to collect" is announced once per finish.
 - **Chapter seals:** finishing all 15 levels of a chapter adds its seal to the collection; 3★ on all adds the gold rim.
 
 ## Content
 
 - Journey: **150 levels**, 10 chapters × 15. One new idea per chapter, each introduced alone, then tested, then combined.
-  1. First steps (1 cargo, lock shown in level 3 with 2 cargo)
-  2. Passages (walls, targets in 2-wide passages: order matters)
-  3. Rails
-  4. Three cargo
+  1. First steps (tap, swipe, the lock trap in level 3; from level 4 every tray has two cargo and an order that fails)
+  2. Passages (walls, two traps on the route, three cargo in the second half)
+  3. Rails (rails must cost moves or add dead ends)
+  4. Three cargo (at least half of the delivery orders fail)
   5. Move limits
   6. Rails + passages
-  7. Bigger trays (7×5)
+  7. Detours (delivering straight to the pads fails in every order)
   8. Three cargo + rails
   9. Limits + locks
   10. Masters (everything)
 - Docks: **45 levels**, 3 chapters (2 colours, 3 colours, 3 colours + walls/rails).
 - Daily puzzle: one per UTC day from a seeded generator (seed = date), solver-verified, with streak.
 - Every shipped level is solved by the BFS solver at build time; the optimum is stored with the level and checked by tests.
-- Difficulty is measured by decisions, not length: trap moves along the optimal route, share of dead states and whether the "naive" routine (greedy) fails.
+- Difficulty is measured by decisions, not length: trap moves along the optimal route, share of dead states and whether the "naive" routine (smart-move delivery in each order) fails. Every Journey level from 4 on has two or more cargo, an order that fails and ≥ 2 % dead positions (tested). Metrics: `node tools/levels/metrics.ts`.
 
 ## Ads (Full Launch build only)
 
 - Midgame: only when the player presses Next after a win, never before level 4, never mid-level, platform throttled (≥ 3 min).
-- Rewarded: hint (alternative: 20 coins) and double coins on the result sheet (once per result). Never required to finish a level.
+- Rewarded: hint (alternative: 50 coins) and double coins on the result sheet (once per result). Never required to finish a level.
 - Basic Launch build: no ad calls at all.
 
 ## Screens

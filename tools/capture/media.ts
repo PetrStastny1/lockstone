@@ -6,8 +6,6 @@ import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import levels from '../../src/content/levels.json' with { type: 'json' }
 
 type L = { id: string; solution: number[] }
-const all = levels as L[]
-const byId = (id: string) => all.find((l) => l.id === id)!
 const [base = 'http://127.0.0.1:5190', outDir = 'submission'] = process.argv.slice(2)
 const covers = `${outDir}/covers`
 const videos = `${outDir}/video`
@@ -31,7 +29,7 @@ for (const [name, w, h] of [
 }
 
 function save(stars: string[], extra: Record<string, unknown> = {}): string {
-  return JSON.stringify({ version: 1, coins: 140, stars: Object.fromEntries(stars.map((id) => [id, 3])), best: {}, owned: ['ivory', 'slate'], finish: 'ivory', daily: { last: null, streak: 3, best: 3 }, settings: { sound: false, vibration: false, lang: 'en' }, ...extra })
+  return JSON.stringify({ version: 2, coins: 140, stars: Object.fromEntries(stars.map((id) => [id, 3])), best: {}, owned: ['ivory', 'slate'], finish: 'ivory', prompted: ['slate'], themes: ['atelier'], theme: 'atelier', daily: { last: null, streak: 3, best: 3 }, settings: { sound: false, vibration: false, lang: 'en' }, ...extra })
 }
 
 async function solve(page: Page, level: L, gap: number, count = level.solution.length): Promise<void> {
@@ -41,26 +39,59 @@ async function solve(page: Page, level: L, gap: number, count = level.solution.l
   }
 }
 
-const journeyBefore = (n: number) => Array.from({ length: n - 1 }, (_, i) => `j${i + 1}`)
-const docksBefore = (n: number) => [...journeyBefore(31), ...Array.from({ length: n - 1 }, (_, i) => `d${i + 1}`)]
+type Full = L & { mode: string; opt: number; targets?: number[]; lanes?: number[][]; rows: string[]; w: number }
+const full = levels as unknown as Full[]
+const journeyIds = full.filter((l) => l.mode === 'journey').map((l) => l.id)
+const docksIds = full.filter((l) => l.mode === 'docks').map((l) => l.id)
+const before = (ids: string[], id: string) => ids.slice(0, ids.indexOf(id))
+
+/** Moves until the first lock along the stored solution (the lock moment should come within ~3 s). */
+async function firstLock(level: Full): Promise<number> {
+  const { parseCells, play, lockedMask } = await import('../../src/game/logic/rules.ts')
+  for (let k = 1; k <= level.solution.length; k++) {
+    const cells = play(level as never, parseCells(level as never), level.solution.slice(0, k))!
+    if (lockedMask(level as never, cells).some((v) => v)) return k
+  }
+  return level.solution.length
+}
+const pickJourney = async () => {
+  for (const l of full.filter((x) => x.mode === 'journey' && x.opt <= 24 && (x.targets?.length ?? 0) >= 2).slice(15)) if ((await firstLock(l)) <= 9) return l
+  throw new Error('no journey level for the video')
+}
+const pickDocks = async () => {
+  for (const l of full.filter((x) => x.mode === 'docks' && (x.lanes?.length ?? 0) === 3)) if ((await firstLock(l)) <= 8) return l
+  throw new Error('no docks level for the video')
+}
+const jl = await pickJourney()
+const dl = await pickDocks()
+const allCleared = [...journeyIds, ...docksIds]
+
+async function openDock(page: Page, id: string): Promise<void> {
+  await page.locator('[data-action="levels"]').first().click()
+  await page.waitForTimeout(350)
+  await page.locator('[data-action="tab"][data-value="docks"]').click()
+  await page.waitForTimeout(250)
+  await page.locator(`[data-action="open"][data-id="${id}"]`).click()
+  await page.waitForTimeout(500)
+}
 
 const scripts: { name: string; viewport: { width: number; height: number }; touch: boolean; cover: string; save: string; run: (page: Page) => Promise<void> }[] = [
   {
+    // A Journey tray locks its first cargo within ~3 s, then Docks fill their coloured lanes.
     name: 'lockstone-landscape-1920x1080',
     viewport: { width: 1920, height: 1080 },
     touch: false,
     cover: `${covers}/cover-1920x1080.png`,
-    save: save(journeyBefore(46)),
+    save: save([...before(journeyIds, jl.id), ...docksIds.filter((id) => id !== dl.id)]),
     run: async (page) => {
-      await page.waitForTimeout(1500)
+      await page.waitForTimeout(500)
       await page.locator('[data-action="continue"]').click()
-      await page.waitForTimeout(700)
-      await solve(page, byId('j46'), 300)
-      await page.waitForTimeout(2300)
-      await page.locator('[data-action="next"]').click()
-      await page.waitForTimeout(600)
-      await solve(page, byId('j47'), 300, 12)
       await page.waitForTimeout(400)
+      await solve(page, jl, 210)
+      await page.waitForTimeout(1900)
+      await openDock(page, dl.id)
+      await solve(page, dl, 230)
+      await page.waitForTimeout(1500)
     },
   },
   {
@@ -68,17 +99,19 @@ const scripts: { name: string; viewport: { width: number; height: number }; touc
     viewport: { width: 1080, height: 1620 },
     touch: true,
     cover: `${covers}/frame-1080x1620.png`,
-    save: save(docksBefore(9)),
+    save: save(allCleared.filter((id) => id !== dl.id && id !== jl.id)),
     run: async (page) => {
-      await page.waitForTimeout(1300)
-      await page.locator('[data-action="docks"]').click()
-      await page.waitForTimeout(700)
-      await solve(page, byId('d9'), 330)
-      await page.waitForTimeout(2300)
-      await page.locator('[data-action="next"]').click()
-      await page.waitForTimeout(600)
-      await solve(page, byId('d10'), 330, 9)
+      await page.waitForTimeout(500)
+      await openDock(page, dl.id)
+      await solve(page, dl, 230)
+      await page.waitForTimeout(1900)
+      await page.locator('[data-layer] [data-action="levels"]').first().click()
+      await page.waitForTimeout(300)
+      await page.locator('[data-action="tab"][data-value="journey"]').click()
+      await page.locator(`[data-action="open"][data-id="${jl.id}"]`).click()
       await page.waitForTimeout(400)
+      await solve(page, jl, 210)
+      await page.waitForTimeout(1500)
     },
   },
 ]
