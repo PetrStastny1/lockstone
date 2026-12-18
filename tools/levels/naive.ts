@@ -12,5 +12,5 @@ for (const level of levels.filter((l) => l.mode === 'journey')) {
 }
 for (const [ch, list] of byChapter) {
   const trivial = list.filter((s) => s === 1).length
-  console.log(`chapter ${ch}: naive succeeds in every order on ${trivial}/15 levels; mean order success ${((list.reduce((a, b) => a + b, 0) / list.length) * 100).toFixed(0)}%`)
+  console.log(`chapter ${ch}: naive succeeds in every order on ${trivial}/${list.length} levels; mean order success ${((list.reduce((a, b) => a + b, 0) / list.length) * 100).toFixed(0)}%`)
 }

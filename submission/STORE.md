@@ -10,9 +10,9 @@ Slide stone tiles through a single gap, deliver the coloured ones to their frame
 ## Description (EN)
 A tray full of stone tiles and exactly one empty space. Slide tiles into the gap to carry each coloured tile to its frame. The moment it arrives it locks in place and becomes a wall — so the order you deliver in matters, and one careless lock can close the only way through.
 
-- 150 solver-checked levels in 10 chapters, plus 45 Docks
+- 195 solver-checked levels in 10 chapters
 - Rails, passages, three cargo and counted-move trays
-- Docks mode: every tile is coloured; fill each lane from its exit
+- Docks trays along the way: every tile is coloured, and each colour fills its own lane from its exit
 - A new Daily puzzle every day with a streak
 - Earn stars for the fewest moves and coins for every clear; collect eight tile finishes and the Noir board theme
 - Smart moves: swipe a tile and the gap walks around it for you

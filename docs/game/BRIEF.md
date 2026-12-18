@@ -15,7 +15,7 @@ Research and prototype: `/home/claude/research/posouvani-kostek.md`, `/home/clau
 
 A full tray of stone tiles with exactly one gap: slide tiles into the gap to carry the coloured tiles onto their pads, where each one locks for good and becomes a wall.
 
-## Rules (both modes)
+## Rules (Journey and Docks levels)
 
 1. The board is a grid (4×3 up to 7×5). Every cell is a **wall**, the single **gap**, or a **tile**.
 2. A tile orthogonally next to the gap slides into it. That is **one move**. The gap is always exactly one cell.
@@ -24,7 +24,7 @@ A full tray of stone tiles with exactly one gap: slide tiles into the gap to car
 5. **Lock rule (key rule):** the moment a cargo tile stops on its own pad it locks forever. A locked tile is a wall: it cannot move and the gap cannot pass it. A cargo tile on another colour's pad does not lock.
 6. Win: every cargo tile is locked.
 7. **Move limit** (some later levels, shown as `moves / limit`): when the limit is reached without a win, the level stops and offers Undo or Retry. Undo always works and gives the move back.
-8. **Docks mode** (unlocks after Journey level 8; clearing level 8 offers it as the primary action): every tile is coloured (2–3 colours, no plain tiles). Each colour has an **exit** in the rim of the tray and a **dock lane** of slots running from the exit straight inward, turning at most twice (straight only in the first three docks), as many slots as tiles of that colour. Lanes are drawn as coloured, numbered sockets in the tray cells (never as lines over other tiles); the next slot pulses. A tile of the lane's colour locks only when it reaches the lane's **next free slot** (the slot at the exit first, then inward). Other tiles may pass through lane cells. Win: every lane full. Nothing ever leaves the board, so the board always keeps exactly one gap (this is the difference from "slide-to-exit" games such as Block Puzzle Slide – Block Jam where blocks disappear and space opens up).
+8. **Docks levels** (part of the one campaign, not a separate mode: the first is level 9, right after the lock rule and the first ordering decisions; then about every fourth level). In a Docks level every tile is coloured (2–3 colours, no plain tiles). Each colour has an **exit** in the rim of the tray and a **dock lane** of slots running from the exit straight inward, turning at most twice (straight only in the first three docks), as many slots as tiles of that colour. Lanes are drawn as coloured, numbered sockets in the tray cells (never as lines over other tiles); the next slot pulses. A tile of the lane's colour locks only when it reaches the lane's **next free slot** (the slot at the exit first, then inward). Other tiles may pass through lane cells. Win: every lane full. Nothing ever leaves the board, so the board always keeps exactly one gap (this is the difference from "slide-to-exit" games such as Block Puzzle Slide – Block Jam where blocks disappear and space opens up).
 
 ## Controls
 
@@ -46,11 +46,11 @@ A full tray of stone tiles with exactly one gap: slide tiles into the gap to car
 - **Coins** (the only currency): first completion +5, each newly earned star +3 (max 14 a level), daily puzzle +25 plus streak bonus (+5 per streak day, max +25). Start with 60 coins. Simulation: `node tools/economy/simulate.ts`.
 - **Collection — board themes**: Atelier (free) and Noir (mid-dark slate, 400 coins).
 - **Collection — tile finishes** (cosmetic only, never easier): Ivory (free), Slate 80, Walnut 160, Terrazzo 250, Jade 350, Obsidian 450, Brass 550, Marble 700. Result sheet shows progress to the next finish; "ready to collect" is announced once per finish.
-- **Chapter seals:** finishing all 15 levels of a chapter adds its seal to the collection; 3★ on all adds the gold rim.
+- **Chapter seals:** finishing every level of a campaign chapter (Journey and Docks) adds its seal to the collection; 3★ on all adds the gold rim.
 
 ## Content
 
-- Journey: **150 levels**, 10 chapters × 15. One new idea per chapter, each introduced alone, then tested, then combined.
+- **One campaign of 195 levels** in 10 chapters (18–20 levels each): the 150 Journey levels, 15 per chapter with one new idea per chapter (each introduced alone, then tested, then combined), and the 45 Docks levels woven in (`src/content/weave.ts`): Docks 1 right after Journey level 8 (campaign level 9), the rest spread evenly so a dock comes about every fourth level, two-colour docks first, then three colours, then walls and rails; the campaign ends on the last Masters level. A Docks level belongs to the chapter of the Journey level before it. The first Docks level shows a one-line tip for the colour-exit rule, the second one for the next-slot rule. Level ids stay `j1..j150` / `d1..d45`; the level number shown is the campaign position.
   1. First steps (tap, swipe, the lock trap in level 3; from level 4 every tray has two cargo and an order that fails)
   2. Passages (walls, two traps on the route, three cargo in the second half)
   3. Rails (rails must cost moves or add dead ends)
@@ -61,7 +61,8 @@ A full tray of stone tiles with exactly one gap: slide tiles into the gap to car
   8. Three cargo + rails
   9. Limits + locks
   10. Masters (everything)
-- Docks: **45 levels**, 3 chapters (2 colours, 3 colours, 3 colours + walls/rails).
+- Docks levels by kind: d1–d15 two colours (d1–d3 straight lanes), d16–d30 three colours, d31–d45 three colours with walls and rails. Stars and par per level as before (par = optimum, no move limits).
+- Save version 3 (`src/game/storage/save.ts`): a version 1/2 save keeps every star, best and coin (same level ids); whatever the old separate Journey and Docks lists had open stays open (`opened`), cleared levels always stay open, and Continue goes on after the furthest cleared level. A used free hint of Journey chapter N counts as used for campaign chapter N.
 - Daily puzzle: one per UTC day from a seeded generator (seed = date), solver-verified, with streak.
 - Every shipped level is solved by the BFS solver at build time; the optimum is stored with the level and checked by tests.
 - Difficulty is measured by decisions, not length: trap moves along the optimal route, share of dead states and whether the "naive" routine (smart-move delivery in each order) fails. Every Journey level from 4 on has two or more cargo, an order that fails and ≥ 2 % dead positions (tested). Metrics: `node tools/levels/metrics.ts`.
@@ -74,7 +75,7 @@ A full tray of stone tiles with exactly one gap: slide tiles into the gap to car
 
 ## Screens
 
-Title (logo, live tray animation, Play/Continue, Daily, Docks, Collection, settings), Level map (chapters, stars), Play (top: back, level, moves[/limit], target stars; bottom: undo, restart, hint), Result sheet, Pause, Collection, Settings (sound, vibration, language), Daily (play screen + streak). Every sheet has a close button and a way back to the title.
+Title (logo, live tray animation, Play/Continue, Daily, Levels, Collection, settings), Level map (one list of chapters with stars; Docks levels inline with a small marker, one dot per exit colour), Play (top: back, level, moves[/limit], target stars; bottom: undo, restart, hint), Result sheet, Pause, Collection, Settings (sound, vibration, language), Daily (play screen + streak). Every sheet has a close button and a way back to the title.
 
 ## Out of scope v1
 

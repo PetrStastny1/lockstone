@@ -34,8 +34,7 @@ for (const [name, w, h] of [
 type Full = L & { mode: string; opt: number; targets?: number[]; lanes?: number[][]; rows: string[]; w: number }
 const full = levels as unknown as Full[]
 const byId = (id: string) => full.find((l) => l.id === id)!
-const journeyIds = full.filter((l) => l.mode === 'journey').map((l) => l.id)
-const docksIds = full.filter((l) => l.mode === 'docks').map((l) => l.id)
+const campaignIds = full.map((l) => l.id)
 
 /** Taps the solution; a tap the board ignored (still animating) is repeated until the counter moves. */
 async function tapRoute(page: Page, cells: number[], from: number, gap: number): Promise<void> {
@@ -62,8 +61,8 @@ const SEGMENTS: Segment[] = [
 
 async function record(seg: Segment, viewport: { width: number; height: number }, touch: boolean, tag: string): Promise<{ webm: string; from: number; to: number }> {
   const level = byId(seg.id)
-  const docks = level.mode === 'docks'
-  const cleared = docks ? [...journeyIds, ...docksIds.filter((id) => id !== seg.id)] : journeyIds.slice(0, journeyIds.indexOf(seg.id))
+  // Everything before the segment's level in the campaign is cleared, so Continue opens it.
+  const cleared = campaignIds.slice(0, campaignIds.indexOf(seg.id))
   const data = JSON.stringify({ version: 2, coins: 140, stars: Object.fromEntries(cleared.map((id) => [id, 3])), best: {}, owned: ['ivory', 'slate'], finish: 'ivory', prompted: ['slate'], themes: ['atelier', 'noir'], theme: seg.theme, freeHints: [], daily: { last: null, streak: 3, best: 3 }, settings: { sound: false, vibration: false, lang: 'en' } })
   const dir = `/tmp/lockstone-video-${tag}-${seg.id}`
   rmSync(dir, { recursive: true, force: true })
@@ -74,7 +73,7 @@ async function record(seg: Segment, viewport: { width: number; height: number },
   page.on('console', (m) => m.type() === 'error' && console.error('console', m.text()))
   await page.addInitScript((d) => localStorage.setItem('lockstone.save.v1', d), data)
   await page.goto(base)
-  await page.locator(docks ? '[data-action="docks"]' : '[data-action="continue"]').click()
+  await page.locator('[data-action="continue"]').click()
   await page.waitForSelector('.play-screen .tray .tile')
   await tapRoute(page, level.solution.slice(0, seg.skip), 0, 0)
   await page.waitForTimeout(450)

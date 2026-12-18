@@ -21,7 +21,6 @@ await page.waitForTimeout(900)
 if (target === 'collection') await page.click('[data-action="collection"]')
 else if (target !== 'title' && target !== 'fresh') {
   await page.click('[data-action="levels"]')
-  if (target.startsWith('d')) await page.click('[data-action="tab"][data-value="docks"]')
   await page.click(`[data-action="open"][data-id="${target}"]`)
   await page.waitForTimeout(400)
   const level = (levels as { id: string; solution: number[] }[]).find((l) => l.id === target)!

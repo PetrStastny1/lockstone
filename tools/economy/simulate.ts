@@ -1,4 +1,4 @@
-// Coin economy simulation: three player profiles through the Journey and Docks with the shipped prices.
+// Coin economy simulation: three player profiles through the campaign (Journey with Docks woven in) at the shipped prices.
 // Usage: node tools/economy/simulate.ts
 import { COINS_PER_STAR, DAILY_COINS, DAILY_STREAK_BONUS, DAILY_STREAK_MAX, FINISHES, FIRST_CLEAR_COINS, HINT_PRICE, START_COINS, THEMES } from '../../src/game/logic/progress.ts'
 import { seeded } from '../../src/game/logic/random.ts'
@@ -20,8 +20,8 @@ export function simulate(p: Profile, levels = 195, seed = 1) {
   let freeLeft = 0
   const at: Record<number, number> = {}
   for (let n = 1; n <= levels; n++) {
-    // One free hint per chapter (15 levels), see src/game/logic/assist.ts.
-    if ((n - 1) % 15 === 0) freeLeft = 1
+    // One free hint per campaign chapter (10 chapters of 18-20 levels), see src/game/logic/assist.ts.
+    if ((n - 1) % 20 === 0) freeLeft = 1
     const r = rng()
     const stars = r < p.stars[0] ? 1 : r < p.stars[0] + p.stars[1] ? 2 : 3
     if (rng() < p.hintWish) {

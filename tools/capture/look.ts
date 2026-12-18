@@ -20,7 +20,6 @@ for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['desktop', { 
   await page.screenshot({ path: `${out}/${name}-title.png` })
   await page.click('[data-action="levels"]')
   await page.waitForTimeout(300)
-  if (levelId.startsWith('d')) { await page.click('[data-action="tab"][data-value="docks"]'); await page.waitForTimeout(200) }
   await page.screenshot({ path: `${out}/${name}-levels.png` })
   await page.click(`[data-action="open"][data-id="${levelId}"]`)
   await page.waitForTimeout(500)
