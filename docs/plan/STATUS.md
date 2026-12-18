@@ -1,5 +1,5 @@
 # STATUS
-- Goal: Lockstone v1 (see PLAN.md). Repo /home/claude/slide-blocks, branch main (local only).
-- Done: design gate (contact sheets, A chosen), BRIEF, STYLE, FEEL.
-- Running: WP1 logic/solver/generator.
-- Waiting on Petr: confirmations in LOG.md ("k potvrzení").
+- Goal: Lockstone v1 (PLAN.md). Repo /home/claude/slide-blocks, branch release/lockstone-v1 (local only, no remote).
+- Done: design gate (A chosen, k potvrzení), build v1, 195 levels, tests green, critic passes (core works; ODESLAT after consent), covers, videos, submission package.
+- Waiting on Petr: confirmations in docs/decisions/LOG.md; consent to submit (portal-submit).
+- Open minors: see docs/plan/REPORT.md.

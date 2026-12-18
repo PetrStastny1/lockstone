@@ -10,3 +10,8 @@
 | 2026-12-18 | Move-limit failure | Stop at limit, offer Undo/Retry (undo returns moves) | Gentle, no ad gate. | — |
 | 2026-12-18 | Process | No Agent tool in this session: developer/reviewer/QA/critic roles done as separate passes with written outputs in docs/review | Tool constraint. | — |
 | 2026-12-18 | Monetisation | Hint 20 coins or rewarded ad (Full); double coins (Full); midgame on Next from level 4, platform throttled | ODMENY.md, PORTALY A4. | — |
+| 2026-12-18 | Desktop/landscape layout | Side panels (HUD left, controls right) instead of the stacked column from the mock | CG iframe 800×450 left the tray tiny in a column | k potvrzení |
+| 2026-12-18 | Level difficulty | Generator requires an ordering decision (naive player fails in some order) for multi-cargo levels in chapters 1, 3, 7 | Critic pass: those chapters were routine (Petr dislikes "longer, not harder") | — |
+| 2026-12-18 | Czech label for hint | "Rada" instead of "Nápověda" | Fits the 360 px control bar | — |
+| 2026-12-18 | Language on portals | Only the SDK locale, else English (browser language only in the plain web build) | CG requirement A5/50 | — |
+| 2026-12-18 | Submission | Package prepared, NOT submitted | Needs Petr's consent (portal-submit) | čeká na Petra |

@@ -7,10 +7,13 @@ export type TextKey = keyof typeof en
 const tables: Record<Lang, Record<string, string>> = { en, cs }
 let current: Lang = 'en'
 
-/** Portal or browser locale, unless the player picked a language. English otherwise. */
-export function chooseLang(saved: Lang | null, portalLocale: string | null): Lang {
+/**
+ * The player's pick first. On a portal only the portal's locale counts (CrazyGames: SDK locale, else English);
+ * the plain web build falls back to the browser language.
+ */
+export function chooseLang(saved: Lang | null, portalLocale: string | null, onPortal: boolean): Lang {
   if (saved) return saved
-  const locale = (portalLocale ?? navigator.language ?? 'en').toLowerCase()
+  const locale = (portalLocale ?? (onPortal ? 'en' : navigator.language) ?? 'en').toLowerCase()
   return locale.startsWith('cs') || locale.startsWith('sk') ? 'cs' : 'en'
 }
 

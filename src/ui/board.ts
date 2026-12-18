@@ -207,7 +207,9 @@ export class BoardView {
     const style = getComputedStyle(this.host)
     const availW = rect.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - pad * 2
     const availH = rect.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - pad * 2
-    const cell = Math.max(28, Math.floor(Math.min(availW / vw, availH / vh, 180)))
+    // Cells grow with the interface scale, so tablets and large screens are not left with a small tray.
+    const cap = 11.25 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const cell = Math.max(28, Math.floor(Math.min(availW / vw, availH / vh, cap)))
     this.tray.style.setProperty('--cell', `${cell}px`)
   }
 

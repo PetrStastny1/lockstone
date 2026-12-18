@@ -84,7 +84,7 @@ function persist(): void {
 function applySettings(): void {
   sound.setEnabled(progress.settings.sound)
   haptics.enabled = progress.settings.vibration
-  setLang(chooseLang(progress.settings.lang, platform.locale()))
+  setLang(chooseLang(progress.settings.lang, platform.locale(), platform.name !== 'local'))
 }
 
 const adHooks: AdHooks = {
