@@ -67,7 +67,13 @@ for (const device of devices) {
       await expect(page.locator('[data-name]')).toHaveText('Level 3')
       await expect(page.locator('.banner.tip')).toBeVisible()
       const cargo = page.locator('.tile.cargo').first()
-      const box = (await cargo.boundingBox())!
+      // Tiles glide into place when a tray opens: measure once the cargo has stopped.
+      let box = (await cargo.boundingBox())!
+      for (let prev = { x: -1, y: -1 }; Math.abs(prev.x - box.x) + Math.abs(prev.y - box.y) > 0.5; ) {
+        prev = box
+        await page.waitForTimeout(120)
+        box = (await cargo.boundingBox())!
+      }
       const cx = box.x + box.width / 2
       const cy = box.y + box.height / 2
       for (const [dx, dy] of [[box.width, 0], [-box.width, 0], [0, box.height], [0, -box.height]]) {
