@@ -96,12 +96,14 @@ for (const device of devices) {
   })
 }
 
-test('a hint highlights the next optimal move and costs 50 coins', async ({ page }) => {
+test('the first hint of a chapter is free and highlights the next optimal move', async ({ page }) => {
   await page.goto('/')
   await page.locator('[data-action="continue"]').click()
+  await expect(page.locator('[data-hint-price]')).toHaveText('Free')
   await page.locator('[data-action="hint"]').click()
   await expect(page.locator('.tile.hinted')).toHaveAttribute('data-cell', String(journey[0].solution[0]))
-  await expect(page.locator('[data-coins] b')).toHaveText('10')
+  await expect(page.locator('[data-coins] b')).toHaveText('60')
+  await expect(page.locator('[data-hint-price]')).toContainText('50')
 })
 
 test('stuck detection offers undo to the last good move', async ({ page }) => {
@@ -172,7 +174,11 @@ test('Noir is bought in the Collection and the gap stays marked on the board', a
   await seed(page, save({ coins: 500, stars: cleared(journeyIds.slice(0, 3)) }))
   await page.locator('[data-action="collection"]').click()
   await page.locator('[data-action="buy-theme"][data-id="noir"]').click()
+  // Purchases above 200 coins ask once more.
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'noir')
+  await page.locator('[data-layer] [data-action="buy-theme"][data-ok="1"]').click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'noir')
+  await expect(page.locator('[data-coins] b').first()).toHaveText('100')
   await page.locator('[data-action="home"]').click()
   await page.locator('[data-action="continue"]').click()
   const gap = all[3].rows.join('').indexOf('_')

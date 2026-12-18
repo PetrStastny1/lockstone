@@ -28,6 +28,8 @@ export class BoardView {
   private drag: { cell: number; x: number; y: number; pointer: number; used: boolean } | null = null
   private hintCell = -1
   busy = false
+  /** Called after every fit, so the page can place panels next to the tray. */
+  onFit: (() => void) | null = null
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   private host: HTMLElement
@@ -218,6 +220,7 @@ export class BoardView {
     const cap = 11.25 * parseFloat(getComputedStyle(document.documentElement).fontSize)
     const cell = Math.max(28, Math.floor(Math.min(availW / vw, availH / vh, cap)))
     this.tray.style.setProperty('--cell', `${cell}px`)
+    this.onFit?.()
   }
 
   cellSize(): number {
