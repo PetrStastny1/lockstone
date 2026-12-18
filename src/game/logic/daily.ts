@@ -40,3 +40,6 @@ export function dailyLevel(key: string): Level {
   }
   throw new Error(`No daily puzzle for ${key}`)
 }
+
+/** The UTC day a daily puzzle belongs to: a solve is settled with this date, not with the clock at the finish. */
+export const dailyDayOf = (level: Level): string => level.id.slice('daily-'.length)

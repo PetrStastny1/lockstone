@@ -2,7 +2,7 @@ import '../styles/main.css'
 import { LEVELS } from '../content/index.ts'
 import { Haptics, Sound } from '../game/feedback/audio.ts'
 import { followOrder, forgiving, freeHintKey, hintPlan, hintPrice, newLocks, stuckVisible, undoCost } from '../game/logic/assist.ts'
-import { dayKey } from '../game/logic/daily.ts'
+import { dailyDayOf, dayKey } from '../game/logic/daily.ts'
 import {
   DAILY_UNLOCK,
   FINISHES,
@@ -218,7 +218,7 @@ function leavePlay(): void {
 }
 
 function kickerFor(track: Track, level: Level, index: number): { kicker: string; chapter?: string; name: string } {
-  if (track === 'daily') return { kicker: t('dailyTitle'), name: new Date(`${today()}T12:00:00Z`).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'short' }) }
+  if (track === 'daily') return { kicker: t('dailyTitle'), name: new Date(`${dailyDayOf(level)}T12:00:00Z`).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'short' }) }
   return { kicker: t(`chapter.${level.chapter}`), chapter: t('chapterN', { n: level.chapter }), name: t('levelN', { n: index + 1 }) }
 }
 
@@ -587,7 +587,8 @@ function onWin(): void {
   let daily: { streak: number } | null = null
   let reward: Reward
   if (p.track === 'daily') {
-    const res = completeDaily(progress, today())
+    // Started before midnight, finished after: it is still the puzzle of the day it was generated for.
+    const res = completeDaily(progress, dailyDayOf(p.level))
     progress = res.progress
     reward = { stars: 3, newStars: 0, firstClear: res.coins > 0, coins: res.coins, best: false, perfect: starMoves(p.session) <= p.level.opt }
     daily = { streak: res.streak }

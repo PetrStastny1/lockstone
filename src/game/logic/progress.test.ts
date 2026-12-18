@@ -76,6 +76,18 @@ test('daily pays once per day and the streak continues only from yesterday', () 
   assert.equal(completeDaily(p, '2026-12-21').streak, 1)
 })
 
+test('a daily older than the last claimed one pays nothing and keeps the last date and streak', () => {
+  const d18 = completeDaily(completeDaily(freshProgress(), '2026-12-17').progress, '2026-12-18').progress
+  for (const older of ['2026-12-17', '2026-12-10', '2025-12-31']) {
+    const res = completeDaily(d18, older)
+    assert.equal(res.coins, 0, older)
+    assert.equal(res.progress, d18, older)
+    assert.equal(res.streak, 2, older)
+  }
+  // Clock back to the 10th, claim, clock forward again: the 18th stays claimed and the 19th still continues the streak.
+  assert.deepEqual([completeDaily(d18, '2026-12-19').coins, completeDaily(d18, '2026-12-19').streak], [35, 3])
+})
+
 test('levels unlock in order and chapter seals need every level', () => {
   const list = [level('j1'), level('j2'), level('j3', 20, 2)]
   let p = freshProgress()

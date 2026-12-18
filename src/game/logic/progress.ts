@@ -109,10 +109,13 @@ export function completeLevel(progress: Progress, level: Level, moves: number): 
   }
 }
 
-/** Daily solve: coins only for the first solve of the day; the streak continues from yesterday. */
+/**
+ * Daily solve: coins only for the first solve of the day; the streak continues from yesterday. A day older than the
+ * last claimed one pays nothing and changes nothing (a clock turned back and forth must not pay a day twice).
+ */
 export function completeDaily(progress: Progress, key: string): { progress: Progress; coins: number; streak: number } {
   const { daily } = progress
-  if (daily.last === key) return { progress, coins: 0, streak: daily.streak }
+  if (daily.last !== null && key <= daily.last) return { progress, coins: 0, streak: daily.streak }
   const streak = daily.last === previousDay(key) ? daily.streak + 1 : 1
   const coins = DAILY_COINS + Math.min(DAILY_STREAK_MAX, DAILY_STREAK_BONUS * (streak - 1))
   return {

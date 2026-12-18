@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dailyLevel, dayKey, previousDay } from './daily.ts'
+import { dailyDayOf, dailyLevel, dayKey, previousDay } from './daily.ts'
 import { isWon, parseCells, play } from './rules.ts'
 import { solve } from './solver.ts'
 
@@ -30,4 +30,8 @@ test('a month of daily puzzles is solvable, in range, and the stored optimum is 
     const best = solve(level, parseCells(level))
     assert.equal(best.status === 'solved' && best.path.length, level.opt, key)
   }
+})
+
+test('a daily puzzle carries the day it was generated for', () => {
+  assert.equal(dailyDayOf(dailyLevel('2026-12-17')), '2026-12-17')
 })
