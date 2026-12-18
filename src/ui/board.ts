@@ -1,5 +1,5 @@
 // Accessible DOM board: renders a session, animates steps and turns taps, drags and arrows into actions.
-import { COLOUR, DIRS, GAP, RAIL_H, RAIL_V, WALL, colourOf, gapOf, lineMoves, lockedMask, neighbour, smartMoves, type Dir, type Level } from '../game/logic/rules.ts'
+import { COLOUR, DIRS, GAP, RAIL_H, RAIL_V, WALL, colourOf, exitSide, gapOf, lineMoves, lockedMask, neighbour, smartMoves, type Dir, type Level } from '../game/logic/rules.ts'
 import type { Session, Step } from '../game/logic/session.ts'
 import type { FinishId } from '../game/logic/progress.ts'
 import { icon } from './icons.ts'
@@ -23,6 +23,7 @@ export class BoardView {
   private session!: Session
   private transposed = false
   private tiles = new Map<number, HTMLElement>()
+  private gapEl: HTMLElement | null = null
   private selectedCell = -1
   private drag: { cell: number; x: number; y: number; pointer: number; used: boolean } | null = null
   private hintCell = -1
@@ -73,7 +74,7 @@ export class BoardView {
     this.transposed = portrait && session.level.w > session.level.h
     this.selectedCell = -1
     this.hintCell = -1
-    this.tray.className = `tray board finish-${finish}`
+    this.tray.className = `tray board finish-${finish}${session.level.mode === 'docks' ? ' docks' : ''}`
     const vw = this.transposed ? session.level.h : session.level.w
     const vh = this.transposed ? session.level.w : session.level.h
     this.tray.style.setProperty('--w', String(vw))
@@ -91,15 +92,23 @@ export class BoardView {
       const [x, y] = this.view(pad)
       marks.push(`<div class="padfill" style="--x:${x};--y:${y};--pad:${COLOURS[c]}"></div>`)
     })
+    // Docks: each lane is a run of coloured sockets in the tray itself (seen around and under the tiles), numbered
+    // in fill order, with its exit as a gate in the rim. Nothing is drawn across other tiles.
+    const above: string[] = []
     level.lanes?.forEach((lane, c) => {
       lane.forEach((slot, k) => {
         const [x, y] = this.view(slot)
-        marks.push(`<div class="cellmark lane" data-slot="${slot}" style="--x:${x};--y:${y};--lane:${COLOURS[c]}"><span class="slotno">${k + 1}</span></div>`)
+        marks.push(`<div class="socket" data-socket="${slot}" style="--x:${x};--y:${y};--lane:${COLOURS[c]}"></div>`)
+        above.push(`<div class="slotno" data-slotno="${slot}" style="--x:${x};--y:${y};--lane:${COLOURS[c]}">${k + 1}</div>`)
       })
-      marks.push(this.exitMark(lane[0], c))
+      above.push(`<div class="slotring" data-ring="${c}" style="--lane:${COLOURS[c]}"><i></i></div>`)
+      marks.push(this.exitMark(c))
     })
     this.well.insertAdjacentHTML('beforeend', marks.join(''))
-    if (level.lanes) this.well.insertAdjacentHTML('beforeend', this.laneLines(level.lanes, vw, vh))
+    this.gapEl = document.createElement('div')
+    this.gapEl.className = 'gapcell'
+    this.gapEl.setAttribute('aria-hidden', 'true')
+    this.well.append(this.gapEl)
     session.ids.forEach((id, cell) => {
       if (id < 0) return
       const el = document.createElement('div')
@@ -113,39 +122,23 @@ export class BoardView {
       const [x, y] = this.view(pad)
       this.well.insertAdjacentHTML('beforeend', `<div class="pad" data-bracket="${c}" style="--x:${x};--y:${y};--pad:${COLOURS[c]}"><i></i></div>`)
     })
+    this.well.insertAdjacentHTML('beforeend', above.join(''))
     this.sync(session)
     this.fit()
   }
 
-  /** Every lane drawn above the tiles as a route from its exit inward, with a dot per slot. */
-  private laneLines(lanes: number[][], vw: number, vh: number): string {
-    const paths = lanes.map((lane, c) => {
-      const pts = lane.map((slot) => this.view(slot).map((v) => v + 0.5))
-      const [sx, sy] = pts[0]
-      const ex = sx < 1 ? -0.2 : sx > vw - 1 ? vw + 0.2 : sx
-      const ey = ex !== sx ? sy : sy < 1 ? -0.2 : vh + 0.2
-      const line = [[ex, ey], ...pts].map(([x, y]) => `${x},${y}`).join(' ')
-      const dots = lane.map((slot, k) => `<circle data-dot="${slot}" cx="${pts[k][0]}" cy="${pts[k][1]}" r="0.1"/>`).join('')
-      return `<g style="--lane:${COLOURS[c]}"><polyline class="halo" points="${line}"/><polyline points="${line}"/>${dots}</g>`
-    })
-    return `<svg class="lanes" viewBox="0 0 ${vw} ${vh}" preserveAspectRatio="none" aria-hidden="true">${paths.join('')}</svg>`
-  }
-
-  private exitMark(slot: number, colour: number): string {
-    const { w } = this.level
-    const x = slot % w
-    const y = (slot - x) / w
-    // Logical side of the rim, then mapped to the view.
-    const side: Dir = x === 0 ? 'left' : x === w - 1 ? 'right' : y === 0 ? 'up' : 'down'
+  /** The exit: a gate in the tray rim beside slot 1, with a chevron pointing out. It stays inside the rim. */
+  private exitMark(colour: number): string {
+    const slot = this.level.lanes![colour][0]
     const [vx, vy] = this.view(slot)
-    const vside = this.toView(side)
-    const thick = 7
-    const pos =
-      vside === 'left' ? `left:${-thick - 3}px;top:calc(${vy} * var(--cell) + var(--cell) * .18);width:${thick}px;height:calc(var(--cell) * .64)`
-      : vside === 'right' ? `left:calc(${vx + 1} * var(--cell) + 3px);top:calc(${vy} * var(--cell) + var(--cell) * .18);width:${thick}px;height:calc(var(--cell) * .64)`
-      : vside === 'up' ? `top:${-thick - 3}px;left:calc(${vx} * var(--cell) + var(--cell) * .18);height:${thick}px;width:calc(var(--cell) * .64)`
-      : `top:calc(${vy + 1} * var(--cell) + 3px);left:calc(${vx} * var(--cell) + var(--cell) * .18);height:${thick}px;width:calc(var(--cell) * .64)`
-    return `<div class="exit" style="${pos};--lane:${COLOURS[colour]}"></div>`
+    const vside = this.toView(exitSide(this.level, colour))
+    const along = vside === 'left' || vside === 'right' ? `top:calc(${vy} * var(--cell) + var(--cell) * .14);height:calc(var(--cell) * .72)` : `left:calc(${vx} * var(--cell) + var(--cell) * .14);width:calc(var(--cell) * .72)`
+    const across =
+      vside === 'left' ? 'left:calc(var(--pad) * -1 + 2px)'
+      : vside === 'right' ? `left:calc(${vx + 1} * var(--cell) + 2px)`
+      : vside === 'up' ? 'top:calc(var(--pad) * -1 + 2px)'
+      : `top:calc(${vy + 1} * var(--cell) + 2px)`
+    return `<div class="exit ${vside === 'left' || vside === 'right' ? 'v' : 'h'}" data-exit="${colour}" style="${along};${across};--lane:${COLOURS[colour]};--rot:${ROT[vside]}">${icon('chevron-right')}</div>`
   }
 
   private tileClass(v: number): string {
@@ -157,9 +150,17 @@ export class BoardView {
     return 'tile'
   }
 
+  private placeGap(cell: number): void {
+    if (!this.gapEl || cell < 0) return
+    const [x, y] = this.view(cell)
+    this.gapEl.style.setProperty('--x', String(x))
+    this.gapEl.style.setProperty('--y', String(y))
+  }
+
   /** Puts every tile where the session says, without animation. */
   sync(session: Session): void {
     this.session = session
+    this.placeGap(gapOf(session.cells))
     const locked = lockedMask(session.level, session.cells)
     session.ids.forEach((id, cell) => {
       if (id < 0) return
@@ -177,11 +178,17 @@ export class BoardView {
       const c = Number(el.dataset.bracket)
       el.classList.toggle('done', locked[this.level.targets![c]] === 1)
     })
-    this.well.querySelectorAll<HTMLElement>('.cellmark.lane').forEach((el) => el.classList.remove('next'))
-    this.well.querySelectorAll<SVGElement>('[data-dot]').forEach((el) => el.classList.toggle('filled', locked[Number(el.dataset.dot)] === 1))
-    session.level.lanes?.forEach((lane) => {
+    this.well.querySelectorAll<HTMLElement>('[data-slotno]').forEach((el) => el.classList.toggle('filled', locked[Number(el.dataset.slotno)] === 1))
+    this.well.querySelectorAll<HTMLElement>('[data-socket]').forEach((el) => el.classList.toggle('filled', locked[Number(el.dataset.socket)] === 1))
+    session.level.lanes?.forEach((lane, c) => {
       const next = lane.find((slot) => !locked[slot])
-      this.well.querySelectorAll('[data-dot]').forEach((el) => el.classList.toggle('next', next !== undefined && el.getAttribute('data-dot') === String(next)))
+      const ring = this.well.querySelector<HTMLElement>(`[data-ring="${c}"]`)
+      if (!ring) return
+      ring.hidden = next === undefined
+      if (next === undefined) return
+      const [x, y] = this.view(next)
+      ring.style.setProperty('--x', String(x))
+      ring.style.setProperty('--y', String(y))
     })
     this.clearOverlays()
   }
@@ -229,6 +236,7 @@ export class BoardView {
       el.classList.toggle('fast', fast)
       el.style.setProperty('--x', String(x))
       el.style.setProperty('--y', String(y))
+      this.placeGap(step.from)
       this.onStep?.(step, i)
       await wait(this.reduced ? 0 : fast ? 72 : 112)
       if (step.locks) {
@@ -261,10 +269,10 @@ export class BoardView {
     ring.style.cssText = `--x:${x};--y:${y}`
     this.well.append(ring)
     const sparks: HTMLElement[] = [ring]
-    for (let k = 0; k < 18; k++) {
+    for (let k = 0; k < 22; k++) {
       const p = document.createElement('i')
       p.className = 'burst'
-      const angle = (k / 18) * Math.PI * 2
+      const angle = (k / 22) * Math.PI * 2
       const dist = size * (0.55 + (k % 3) * 0.18)
       p.style.cssText = `--px:${(x + 0.5) * size}px;--py:${(y + 0.5) * size}px;--bx:${Math.cos(angle) * dist}px;--by:${Math.sin(angle) * dist}px;--spark:${k % 3 === 0 ? 'var(--brass)' : COLOURS[Math.max(0, colour)]}`
       this.well.append(p)

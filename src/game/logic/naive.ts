@@ -1,30 +1,42 @@
-// "Naive player": delivers cargo one at a time with smart moves along the tile's shortest route, in every order.
+// "Naive player": delivers cargo one at a time with smart moves along the tile's cheapest route, in every order.
 // A level where every order works has no ordering decision.
 import { DIRS, isWon, lockedMask, neighbour, parseCells, play, smartMoves, type Cells, type Level } from './rules.ts'
 
-/** BFS over (tile position) using smart moves; returns the board after delivery or null. */
-export function deliver(level: Level, cells: Cells, colour: number): Cells | null {
+const lockCount = (level: Level, cells: Cells) => lockedMask(level, cells).reduce((a, b) => a + b, 0)
+
+/** Cheapest smart-move delivery (in slides) of one cargo colour without locking any other cargo on the way. */
+export function deliverCount(level: Level, cells: Cells, colour: number): { cells: Cells; slides: number } | null {
   const pad = level.targets![colour]
-  const seen = new Map<string, number>()
-  const queue: Cells[] = [cells]
-  seen.set(cells.join(','), 0)
-  for (let qi = 0; qi < queue.length && qi < 4000; qi++) {
-    const cur = queue[qi]
-    const at = cur.indexOf(8 + colour)
-    if (at === pad) return cur
-    for (const d of DIRS) {
-      const route = smartMoves(level, cur, at, d)
-      if (!route) continue
-      const next = play(level, cur, route)
-      if (!next) continue
-      // Locking another cargo on the way is not allowed in this probe.
-      const key = next.join(',')
-      if (seen.has(key)) continue
-      seen.set(key, 1)
-      if (neighbour(level.w, level.h, at, d) === pad || lockedMask(level, next).reduce((a, b) => a + b, 0) === lockedMask(level, cur).reduce((a, b) => a + b, 0)) queue.push(next)
+  const before = lockCount(level, cells)
+  const dist = new Map<string, number>()
+  const buckets: Cells[][] = [[cells]]
+  dist.set(cells.join(','), 0)
+  let expanded = 0
+  for (let d = 0; d < buckets.length; d++) {
+    for (const cur of buckets[d] ?? []) {
+      if (dist.get(cur.join(',')) !== d) continue
+      const at = cur.indexOf(8 + colour)
+      if (at === pad) return { cells: cur, slides: d }
+      if (++expanded > 6000) return null
+      for (const dir of DIRS) {
+        const route = smartMoves(level, cur, at, dir)
+        if (!route) continue
+        const next = play(level, cur, route)
+        if (!next) continue
+        if (neighbour(level.w, level.h, at, dir) !== pad && lockCount(level, next) !== before) continue
+        const key = next.join(',')
+        const nd = d + route.length
+        if ((dist.get(key) ?? Infinity) <= nd) continue
+        dist.set(key, nd)
+        ;(buckets[nd] ??= []).push(next)
+      }
     }
   }
   return null
+}
+
+export function deliver(level: Level, cells: Cells, colour: number): Cells | null {
+  return deliverCount(level, cells, colour)?.cells ?? null
 }
 
 export function orders(n: number): number[][] {
@@ -34,18 +46,28 @@ export function orders(n: number): number[][] {
   return out
 }
 
+/** Slides the naive player needs in each delivery order (Infinity when that order gets stuck). */
+export function naiveRuns(level: Level): number[] {
+  return orders(level.targets!.length).map((order) => {
+    let cells: Cells | null = parseCells(level)
+    let total = 0
+    for (const c of order) {
+      const r: { cells: Cells; slides: number } | null = cells && deliverCount(level, cells, c)
+      if (!r) return Infinity
+      cells = r.cells
+      total += r.slides
+    }
+    return cells && isWon(level, cells) ? total : Infinity
+  })
+}
 
 /** Share of delivery orders the naive player completes (1 = no ordering decision). */
 export function naiveShare(level: Level): number {
-  const all = orders(level.targets!.length)
-  let ok = 0
-  for (const order of all) {
-    let cells: Cells | null = parseCells(level)
-    for (const c of order) {
-      if (!cells) break
-      cells = deliver(level, cells, c)
-    }
-    if (cells && isWon(level, cells)) ok++
-  }
-  return ok / all.length
+  const runs = naiveRuns(level)
+  return runs.filter(Number.isFinite).length / runs.length
+}
+
+/** Slides of the naive player in the best working order (Infinity when no order works). */
+export function naiveBest(level: Level): number {
+  return Math.min(...naiveRuns(level))
 }

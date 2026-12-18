@@ -165,6 +165,8 @@ export interface Analysis {
   firstOptimalMoves: number
   /** Optimal route steps where more than one move keeps the optimum. */
   freeSteps: number
+  /** Moves left to win from a reachable position, or -1 when it is dead (or not reachable from the start). */
+  toGoal(cells: Cells): number
 }
 
 /** Full state-graph analysis for level generation. Returns null when unsolvable or over `cap`. */
@@ -261,5 +263,9 @@ export function analyse(level: Level, cells: Cells, cap = 1_500_000): Analysis |
     path.push(chosenCell)
     s = chosen
   }
-  return { opt, path, states: n, deadShare: dead / n, trapMoves, firstOptimalMoves, freeSteps }
+  const lookup = (c: Cells) => {
+    const i = index.get(codec.encode(c))
+    return i === undefined ? -1 : toGoal[i]
+  }
+  return { opt, path, states: n, deadShare: dead / n, trapMoves, firstOptimalMoves, freeSteps, toGoal: lookup }
 }

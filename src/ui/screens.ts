@@ -1,6 +1,6 @@
 // Screen and sheet markup. Buttons carry data-action; the app controller handles them.
 import { chaptersOf } from '../content/index.ts'
-import { FINISHES, HINT_PRICE, isCleared, isUnlocked, nextFinish, seals, totalStars, type Progress, type Reward } from '../game/logic/progress.ts'
+import { DOCKS_UNLOCK_LEVEL, FINISHES, HINT_PRICE, THEMES, isCleared, isUnlocked, nextFinish, seals, totalStars, type FinishId, type Progress, type Reward } from '../game/logic/progress.ts'
 import type { Level } from '../game/logic/rules.ts'
 import { t } from '../i18n/index.ts'
 import { icon } from './icons.ts'
@@ -39,7 +39,7 @@ export function titleScreen(m: TitleModel): string {
       <button class="btn primary" data-action="continue">${icon('play')}<span class="label"><span>${m.next.label}</span><span class="sub">${m.next.sub}</span></span></button>
       <div class="row">
         <button class="tilebtn${m.dailyOpen ? '' : ' locked'}" data-action="daily">${icon('calendar')}<span>${t('daily')}</span><small>${m.dailyOpen ? `${icon('flame', 'sm')} ${m.dailyLabel}` : `${icon('lock', 'sm')} ${t('unlockAt', { n: 5 })}`}</small></button>
-        <button class="tilebtn${m.docksOpen ? '' : ' locked'}" data-action="docks">${icon('ship')}<span>${t('docks')}</span><small>${m.docksOpen ? t('chapterN', { n: 1 }) : `${icon('lock', 'sm')} ${t('unlockAt', { n: 30 })}`}</small></button>
+        <button class="tilebtn${m.docksOpen ? '' : ' locked'}" data-action="docks">${icon('ship')}<span>${t('docks')}</span><small>${m.docksOpen ? t('chapterN', { n: 1 }) : `${icon('lock', 'sm')} ${t('unlockAt', { n: DOCKS_UNLOCK_LEVEL })}`}</small></button>
         <button class="tilebtn" data-action="levels">${icon('layout-grid')}<span>${t('levels')}</span><small>${totalStars(m.progress)} ★</small></button>
       </div>
     </nav>
@@ -91,25 +91,38 @@ export function sheet(title: string, body: string, opts: { close?: boolean; cls?
 export interface ResultModel {
   reward: Reward
   moves: number
-  opt: number
+  par: number
   daily: { streak: number } | null
   progress: Progress
+  /** Finish announced as ready to collect (once per finish). */
+  prompt: FinishId | null
+  /** The new Docks mode is offered as the primary action. */
+  offerDocks: boolean
   canDouble: boolean
   hasNext: boolean
 }
 
 export function resultSheet(m: ResultModel): string {
   const next = nextFinish(m.progress)
-  const bar = next && m.progress.coins >= next.price
-    ? `<div class="progressbar"><div class="bar"><i style="--p:100%"></i></div><button class="btn ghost" data-action="collection">${icon('gem')} ${t('finishReady', { name: t(`finish.${next.id}`) })}</button></div>`
+  const bar = m.prompt
+    ? `<div class="progressbar"><div class="bar"><i style="--p:100%"></i></div><button class="btn ghost" data-action="collection">${icon('gem')} ${t('finishReady', { name: t(`finish.${m.prompt}`) })}</button></div>`
+    : next && m.progress.coins >= next.price
+    ? `<div class="progressbar"><div class="bar"><i style="--p:100%"></i></div><small>${t('inCollection', { name: t(`finish.${next.id}`) })}</small></div>`
     : next
     ? `<div class="progressbar"><div class="bar"><i style="--p:${Math.min(100, Math.round((m.progress.coins / next.price) * 100))}%"></i></div><small>${t('toNext', { have: Math.min(m.progress.coins, next.price), price: next.price, name: t(`finish.${next.id}`) })}</small></div>`
     : `<div class="progressbar"><small>${t('allFinishes')}</small></div>`
-  const stars = `<div class="bigstars" aria-label="${m.reward.stars}/3">${[1, 2, 3].map((k) => `<i class="star${k <= m.reward.stars ? ' on' : ''}" style="--delay:${200 + k * 160}ms"></i>`).join('')}</div>`
-  const line = `<div class="result-line">${t('movesOf', { moves: m.moves, opt: m.opt })}${m.reward.best && !m.reward.firstClear ? ` <span class="badge">${t('newBest')}</span>` : ''}</div>`
+  const burst = `<span class="starburst" aria-hidden="true">${Array.from({ length: 14 }, (_, k) => `<i style="--a:${Math.round((k / 14) * 360)}deg;--d:${4.5 + (k % 3) * 1.2}rem;--delay:${200 + m.reward.stars * 160}ms"></i>`).join('')}</span>`
+  const stars = `<div class="bigstars" aria-label="${m.reward.stars}/3">${[1, 2, 3].map((k) => `<i class="star${k <= m.reward.stars ? ' on' : ''}" style="--delay:${200 + k * 160}ms"></i>`).join('')}${m.reward.stars === 3 ? burst : ''}</div>`
+  const badge = m.reward.perfect && !m.daily ? ` <span class="badge">${t('perfect')}</span>` : m.reward.best && !m.reward.firstClear ? ` <span class="badge">${t('newBest')}</span>` : ''
+  const line = `<div class="result-line">${t('movesOf', { moves: m.moves, opt: m.par })}${badge}</div>`
   const streak = m.daily ? `<div class="result-line">${icon('flame')} ${t('streakDays', { n: m.daily.streak })}</div>` : ''
   const coins = m.reward.coins > 0 ? `<div class="result-line">${coin()} ${t('coinsEarned', { n: m.reward.coins })}</div>` : ''
-  const primary = m.daily ? `<button class="btn primary" data-action="home">${t('home')}</button>` : m.hasNext ? `<button class="btn primary" data-action="next">${t('next')} ${icon('chevron-right')}</button>` : `<button class="btn primary" data-action="levels">${t('levelsBtn')}</button>`
+  const next_ = m.hasNext ? `<button class="btn ${m.offerDocks ? 'ghost' : 'primary'}" data-action="next">${t('next')} ${icon('chevron-right')}</button>` : `<button class="btn primary" data-action="levels">${t('levelsBtn')}</button>`
+  const primary = m.daily
+    ? `<button class="btn primary" data-action="home">${t('home')}</button>`
+    : m.offerDocks
+      ? `<p class="newmode">${t('docksNew')}</p><button class="btn primary" data-action="docks">${icon('ship')} ${t('tryDocks')}</button>${next_}`
+      : next_
   const double = m.canDouble ? `<button class="btn video" data-action="double">${icon('clapperboard')} ${t('doubleCoins')} (+${m.reward.coins})</button>` : ''
   return sheet(m.daily ? t('wonDaily') : t('won'), `${stars}${line}${streak}${coins}${bar}
     <div class="actions">${primary}${double}
@@ -195,6 +208,16 @@ export function collectionScreen(progress: Progress, journey: readonly Level[], 
         : `<button class="btn" data-action="buy" data-id="${f.id}" ${progress.coins >= f.price ? '' : 'disabled'}>${coin(true)} ${f.price}</button>`
     return `<div class="finish${on ? ' on' : ''}"><div class="board finish-${f.id}" style="--cell:4rem"><div class="tile swatch" style="position:relative;transform:none"><div class="face"></div></div></div><b>${t(`finish.${f.id}`)}</b>${action}</div>`
   })
+  const themes = THEMES.map((th) => {
+    const owned = progress.themes.includes(th.id)
+    const on = progress.theme === th.id
+    const action = on
+      ? `<button class="btn" disabled>${icon('check', 'sm')} ${t('equipped')}</button>`
+      : owned
+        ? `<button class="btn" data-action="theme" data-id="${th.id}">${t('equip')}</button>`
+        : `<button class="btn" data-action="buy-theme" data-id="${th.id}" ${progress.coins >= th.price ? '' : 'disabled'}>${coin(true)} ${th.price}</button>`
+    return `<div class="finish theme-card${on ? ' on' : ''}"><div class="theme-swatch" data-theme="${th.id}"><div class="board"><i class="sw-tile"></i><i class="sw-gap"></i><i class="sw-tile c0"></i></div></div><b>${t(`theme.${th.id}`)}</b>${action}</div>`
+  })
   const sealCards = [...seals(progress, journey), ...seals(progress, docks)].map(
     (s) => `<div class="sealcard"><span class="seal ${s.perfect ? 'perfect' : s.cleared ? 'cleared' : ''}">${icon(s.cleared ? (s.mode === 'docks' ? 'ship' : 'check') : 'lock')}</span>${t(`chapter.${s.mode}.${s.chapter}`)}</div>`,
   )
@@ -206,6 +229,7 @@ export function collectionScreen(progress: Progress, journey: readonly Level[], 
       ${coinsPill(progress.coins)}
     </header>
     <div class="chapters">
+      <section><h3 class="section-title">${t('themes')}</h3><div class="finishes themes">${themes.join('')}</div></section>
       <section><h3 class="section-title">${t('finishes')}</h3><div class="finishes">${finishes.join('')}</div></section>
       <section><h3 class="section-title">${t('seals')}</h3><div class="seals">${sealCards.join('')}</div></section>
     </div>

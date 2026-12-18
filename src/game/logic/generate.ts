@@ -1,5 +1,5 @@
 // Random level candidates. The level tools and the daily puzzle score them with the solver.
-import { COLOUR, GAP, PLAIN, RAIL_H, RAIL_V, WALL, rowsOf, type Cells, type Level, type Mode } from './rules.ts'
+import { COLOUR, GAP, PLAIN, RAIL_H, RAIL_V, WALL, rowsOf, type Cells, type Dir, type Level, type Mode } from './rules.ts'
 
 export interface JourneySpec {
   w: number
@@ -17,6 +17,8 @@ export interface DocksSpec {
   h: number
   walls: number
   colours: number
+  /** Most turns a lane may take (0 = straight lanes only). */
+  bends?: number
 }
 
 const pick = <T>(items: readonly T[], rng: () => number): T => items[Math.floor(rng() * items.length)]
@@ -121,67 +123,101 @@ export function journeyCandidate(spec: JourneySpec, rng: () => number): Level | 
   return asLevel('journey', w, h, cells, { targets })
 }
 
-/** Lanes are snakes that start on the rim; every open cell but one (where the gap ends) belongs to a lane. */
+const STEP: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+const BACK: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' }
+const TURNS: Record<Dir, Dir[]> = { up: ['left', 'right'], down: ['left', 'right'], left: ['up', 'down'], right: ['up', 'down'] }
+
+/**
+ * Lanes are short runs from an exit in the rim straight inward, turning at most `bends` times, so a player reads
+ * them at a glance. Every open cell but one (where the gap ends) belongs to a lane.
+ */
 export function docksCandidate(spec: DocksSpec, rng: () => number): Level | null {
   const { w, h } = spec
   const isWall = wallLayout(w, h, spec.walls, rng)
   if (!isWall) return null
   const n = w * h
-  const owner = new Int8Array(n).fill(-1)
   const openCells = Array.from({ length: n }, (_, i) => i).filter((i) => !isWall[i])
-  const rim = (i: number) => {
-    const x = i % w
-    const y = (i - x) / w
-    return x === 0 || y === 0 || x === w - 1 || y === h - 1
-  }
-  const around = (c: number) => {
-    const x = c % w
-    return [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, c - w, c + w].filter((d) => d >= 0 && d < n && !isWall[d] && owner[d] === -1)
-  }
-  const lanes: number[][] = []
-  for (let c = 0; c < spec.colours; c++) {
-    const starts = openCells.filter((i) => rim(i) && owner[i] === -1)
-    if (!starts.length) return null
-    const s = pick(starts, rng)
-    owner[s] = c
-    lanes.push([s])
-  }
-  // Grow the lanes round-robin until one free cell remains.
-  let free = openCells.length - spec.colours
-  let stalled = 0
-  while (free > 1 && stalled < spec.colours * 4) {
-    const c = Math.floor(rng() * spec.colours)
-    const lane = lanes[c]
-    const next = around(lane[lane.length - 1])
-    if (!next.length) {
-      stalled++
-      continue
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : y * w + x)
+  const bends = spec.bends ?? 1
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const owner = new Int8Array(n).fill(-1)
+    const lanes: number[][] = []
+    const exits: Dir[] = []
+    const free = (c: number) => c >= 0 && !isWall[c] && owner[c] === -1
+    let ok = true
+    for (let c = 0; c < spec.colours && ok; c++) {
+      // Starts: a free cell whose outside neighbour in some direction is off the board; the lane runs the other way.
+      const starts: [number, Dir][] = []
+      for (const cell of openCells) {
+        if (!free(cell)) continue
+        const x = cell % w
+        const y = (cell - x) / w
+        for (const side of ['up', 'down', 'left', 'right'] as Dir[]) {
+          const [dx, dy] = STEP[side]
+          if (at(x + dx, y + dy) !== -1) continue
+          const [ix, iy] = STEP[BACK[side]]
+          if (free(at(x + ix, y + iy))) starts.push([cell, side])
+        }
+      }
+      if (!starts.length) {
+        ok = false
+        break
+      }
+      const [s, side] = pick(starts, rng)
+      const lane = [s]
+      owner[s] = c
+      let dir = BACK[side]
+      let turns = 0
+      const remaining = () => openCells.filter(free).length
+      const share = Math.ceil((remaining() - 1) / (spec.colours - c))
+      for (;;) {
+        if (c === spec.colours - 1 ? remaining() <= 1 : lane.length >= share && rng() < 0.7) break
+        const last = lane[lane.length - 1]
+        const x = last % w
+        const y = (last - x) / w
+        const ahead = at(x + STEP[dir][0], y + STEP[dir][1])
+        const turnOptions = turns < bends ? TURNS[dir].filter((d) => free(at(x + STEP[d][0], y + STEP[d][1]))) : []
+        let next = -1
+        if (free(ahead) && (turnOptions.length === 0 || rng() < 0.75)) next = ahead
+        else if (turnOptions.length) {
+          dir = pick(turnOptions, rng)
+          turns++
+          next = at(x + STEP[dir][0], y + STEP[dir][1])
+        }
+        if (next < 0) break
+        owner[next] = c
+        lane.push(next)
+      }
+      lanes.push(lane)
+      exits.push(side)
     }
-    const d = pick(next, rng)
-    owner[d] = c
-    lane.push(d)
-    free--
-    stalled = 0
+    if (!ok || openCells.filter(free).length !== 1) continue
+    const lengths = lanes.map((l) => l.length)
+    if (Math.min(...lengths) < 2 || Math.max(...lengths) > Math.min(...lengths) * 2 + 1) continue
+    const tiles: number[] = []
+    lanes.forEach((lane, c) => lane.forEach(() => tiles.push(COLOUR + c)))
+    for (let i = tiles.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1))
+      ;[tiles[i], tiles[j]] = [tiles[j], tiles[i]]
+    }
+    const cells = new Int8Array(n).fill(WALL)
+    const slots = [...openCells]
+    const gapAt = Math.floor(rng() * slots.length)
+    cells[slots[gapAt]] = GAP
+    slots.splice(gapAt, 1)
+    slots.forEach((cell, k) => {
+      cells[cell] = tiles[k]
+    })
+    // No lane may start already filled.
+    if (lanes.some((lane, c) => cells[lane[0]] === COLOUR + c)) continue
+    return asLevel('docks', w, h, cells, { lanes, exits })
   }
-  if (free !== 1) return null
-  // Lanes of very different length make dull levels.
-  const lengths = lanes.map((l) => l.length)
-  if (Math.min(...lengths) < 2) return null
-  const tiles: number[] = []
-  lanes.forEach((lane, c) => lane.forEach(() => tiles.push(COLOUR + c)))
-  for (let i = tiles.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    ;[tiles[i], tiles[j]] = [tiles[j], tiles[i]]
-  }
-  const cells = new Int8Array(n).fill(WALL)
-  const slots = [...openCells]
-  const gapAt = Math.floor(rng() * slots.length)
-  cells[slots[gapAt]] = GAP
-  slots.splice(gapAt, 1)
-  slots.forEach((cell, k) => {
-    cells[cell] = tiles[k]
-  })
-  // No lane may start already filled.
-  if (lanes.some((lane, c) => cells[lane[0]] === COLOUR + c)) return null
-  return asLevel('docks', w, h, cells, { lanes })
+  return null
+}
+
+/** Number of direction changes along a lane. */
+export function laneBends(lane: readonly number[]): number {
+  let bends = 0
+  for (let i = 2; i < lane.length; i++) if (lane[i] - lane[i - 1] !== lane[i - 1] - lane[i - 2]) bends++
+  return bends
 }

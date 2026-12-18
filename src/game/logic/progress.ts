@@ -1,25 +1,39 @@
 // Player progress and rewards: stars, coins, finishes, chapter seals, daily streak. Pure data in, data out.
 import { previousDay } from './daily.ts'
+import { parOf } from './par.ts'
 import { stars, type Level } from './rules.ts'
 
+// Economy (simulated in tools/economy/simulate.ts): a level pays 5 + 3 per star (max 14), a hint costs 50, so a hint
+// is worth about four levels and the collection is a goal for the whole game.
 export const FINISHES = [
   { id: 'ivory', price: 0 },
-  { id: 'slate', price: 50 },
-  { id: 'walnut', price: 100 },
-  { id: 'terrazzo', price: 150 },
-  { id: 'jade', price: 200 },
-  { id: 'obsidian', price: 300 },
-  { id: 'brass', price: 400 },
-  { id: 'marble', price: 500 },
+  { id: 'slate', price: 80 },
+  { id: 'walnut', price: 160 },
+  { id: 'terrazzo', price: 250 },
+  { id: 'jade', price: 350 },
+  { id: 'obsidian', price: 450 },
+  { id: 'brass', price: 550 },
+  { id: 'marble', price: 700 },
 ] as const
 export type FinishId = (typeof FINISHES)[number]['id']
 
-export const HINT_PRICE = 20
-export const START_COINS = 40
-export const FIRST_CLEAR_COINS = 10
-export const COINS_PER_STAR = 5
-export const DAILY_COINS = 30
-export const DOCKS_UNLOCK = 'j30'
+/** Board themes: Atelier (free, default) and Noir (dark, bought with coins). */
+export const THEMES = [
+  { id: 'atelier', price: 0 },
+  { id: 'noir', price: 400 },
+] as const
+export type ThemeId = (typeof THEMES)[number]['id']
+
+export const HINT_PRICE = 50
+export const START_COINS = 60
+export const FIRST_CLEAR_COINS = 5
+export const COINS_PER_STAR = 3
+export const DAILY_COINS = 25
+export const DAILY_STREAK_BONUS = 5
+export const DAILY_STREAK_MAX = 25
+/** Docks open early so the first session meets them (about five minutes in). */
+export const DOCKS_UNLOCK = 'j8'
+export const DOCKS_UNLOCK_LEVEL = 8
 export const DAILY_UNLOCK = 'j5'
 
 export interface Settings {
@@ -30,24 +44,31 @@ export interface Settings {
 }
 
 export interface Progress {
-  version: 1
+  version: 2
   coins: number
   stars: Record<string, 1 | 2 | 3>
   best: Record<string, number>
   owned: FinishId[]
   finish: FinishId
+  /** Finishes whose "ready to collect" prompt was already shown once. */
+  prompted: FinishId[]
+  themes: ThemeId[]
+  theme: ThemeId
   daily: { last: string | null; streak: number; best: number }
   settings: Settings
 }
 
 export function freshProgress(): Progress {
   return {
-    version: 1,
+    version: 2,
     coins: START_COINS,
     stars: {},
     best: {},
     owned: ['ivory'],
     finish: 'ivory',
+    prompted: [],
+    themes: ['atelier'],
+    theme: 'atelier',
     daily: { last: null, streak: 0, best: 0 },
     settings: { sound: true, vibration: true, lang: null },
   }
@@ -59,10 +80,12 @@ export interface Reward {
   firstClear: boolean
   coins: number
   best: boolean
+  /** Solved in the absolute fewest moves (below or at the solver optimum). */
+  perfect: boolean
 }
 
 export function completeLevel(progress: Progress, level: Level, moves: number): { progress: Progress; reward: Reward } {
-  const earned = stars(moves, level.opt)
+  const earned = stars(moves, parOf(level))
   const before: number = progress.stars[level.id] ?? 0
   const firstClear = before === 0
   const newStars = Math.max(0, earned - before)
@@ -76,7 +99,7 @@ export function completeLevel(progress: Progress, level: Level, moves: number): 
       stars: { ...progress.stars, [level.id]: Math.max(before, earned) as 1 | 2 | 3 },
       best: best ? { ...progress.best, [level.id]: moves } : progress.best,
     },
-    reward: { stars: earned, newStars, firstClear, coins, best },
+    reward: { stars: earned, newStars, firstClear, coins, best, perfect: moves <= level.opt },
   }
 }
 
@@ -85,7 +108,7 @@ export function completeDaily(progress: Progress, key: string): { progress: Prog
   const { daily } = progress
   if (daily.last === key) return { progress, coins: 0, streak: daily.streak }
   const streak = daily.last === previousDay(key) ? daily.streak + 1 : 1
-  const coins = DAILY_COINS + Math.min(50, 5 * (streak - 1))
+  const coins = DAILY_COINS + Math.min(DAILY_STREAK_MAX, DAILY_STREAK_BONUS * (streak - 1))
   return {
     progress: { ...progress, coins: progress.coins + coins, daily: { last: key, streak, best: Math.max(daily.best, streak) } },
     coins,
@@ -116,6 +139,24 @@ export function buyFinish(progress: Progress, id: FinishId): Progress | null {
 
 export function equipFinish(progress: Progress, id: FinishId): Progress {
   return progress.owned.includes(id) ? { ...progress, finish: id } : progress
+}
+
+export function buyTheme(progress: Progress, id: ThemeId): Progress | null {
+  const item = THEMES.find((f) => f.id === id)
+  if (!item || progress.themes.includes(id)) return null
+  const paid = spend(progress, item.price)
+  return paid && { ...paid, themes: [...paid.themes, id], theme: id }
+}
+
+export function equipTheme(progress: Progress, id: ThemeId): Progress {
+  return progress.themes.includes(id) ? { ...progress, theme: id } : progress
+}
+
+/** The "ready to collect" prompt shows once per finish; returns the finish to announce (and marks it), or null. */
+export function collectPrompt(progress: Progress): { progress: Progress; finish: FinishId | null } {
+  const next = nextFinish(progress)
+  if (!next || progress.coins < next.price || progress.prompted.includes(next.id)) return { progress, finish: null }
+  return { progress: { ...progress, prompted: [...progress.prompted, next.id] }, finish: next.id }
 }
 
 /** The cheapest finish not yet owned, for the "next reward" bar. */

@@ -23,10 +23,14 @@ export interface Level {
   targets?: number[]
   /** Docks: per colour, the lane slots in fill order; slot 0 touches the exit in the tray rim. */
   lanes?: number[][]
+  /** Docks: the rim side of each lane's exit (slot 0 is the cell just inside it). */
+  exits?: Dir[]
   /** Move limit, when the level has one. */
   limit?: number
   /** Fewest moves, from the solver. */
   opt: number
+  /** 3★ target in moves for a player who only uses smart moves (tools/levels; never below `opt`). */
+  par?: number
   /** One optimal solution as the cells moved into the gap, in order. */
   solution: number[]
   chapter: number
@@ -221,8 +225,21 @@ export function play(level: Level, cells: Cells, moves: readonly number[]): Cell
   return cur
 }
 
-export function stars(moves: number, opt: number): 1 | 2 | 3 {
-  if (moves <= opt) return 3
-  if (moves <= opt + Math.max(4, Math.ceil(opt * 0.25))) return 2
+/** Stars against the level's par (the smart-move target, see par.ts). */
+export function stars(moves: number, par: number): 1 | 2 | 3 {
+  if (moves <= par) return 3
+  if (moves <= twoStarLimit(par)) return 2
   return 1
+}
+
+export const twoStarLimit = (par: number): number => par + Math.max(4, Math.ceil(par * 0.25))
+
+/** Rim side of a lane's exit: stored, or derived from where slot 0 touches the rim. */
+export function exitSide(level: Pick<Level, 'w' | 'h' | 'lanes' | 'exits'>, colour: number): Dir {
+  const stored = level.exits?.[colour]
+  if (stored) return stored
+  const slot = level.lanes![colour][0]
+  const x = slot % level.w
+  const y = (slot - x) / level.w
+  return x === 0 ? 'left' : x === level.w - 1 ? 'right' : y === 0 ? 'up' : 'down'
 }

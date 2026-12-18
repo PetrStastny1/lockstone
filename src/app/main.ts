@@ -5,9 +5,13 @@ import { dayKey } from '../game/logic/daily.ts'
 import {
   DAILY_UNLOCK,
   DOCKS_UNLOCK,
+  DOCKS_UNLOCK_LEVEL,
   HINT_PRICE,
   addCoins,
   buyFinish,
+  buyTheme,
+  collectPrompt,
+  equipTheme,
   completeDaily,
   completeLevel,
   equipFinish,
@@ -18,7 +22,9 @@ import {
   type FinishId,
   type Progress,
   type Reward,
+  type ThemeId,
 } from '../game/logic/progress.ts'
+import { parOf } from '../game/logic/par.ts'
 import type { Level } from '../game/logic/rules.ts'
 import { act, outOfMoves, progressOf, rewindTo, sessionWon, startSession, undo, type Session } from '../game/logic/session.ts'
 import { browserStore, loadProgress, saveProgress } from '../game/storage/save.ts'
@@ -81,7 +87,12 @@ function persist(): void {
   saveProgress(store, progress)
 }
 
+function applyTheme(): void {
+  document.documentElement.dataset.theme = progress.theme
+}
+
 function applySettings(): void {
+  applyTheme()
   sound.setEnabled(progress.settings.sound)
   haptics.enabled = progress.settings.vibration
   setLang(chooseLang(progress.settings.lang, platform.locale(), platform.name !== 'local'))
@@ -118,7 +129,9 @@ function closeSheet(): void {
 function openSheet(html: string): void {
   closeSheet()
   app.insertAdjacentHTML('beforeend', html)
-  document.querySelector<HTMLElement>('[data-layer] .btn.primary, [data-layer] button')?.focus({ preventScroll: true })
+  // The primary action takes focus (Enter = Next on the result sheet), else the first button.
+  const layer = document.querySelector<HTMLElement>('[data-layer]')
+  ;(layer?.querySelector<HTMLElement>('.btn.primary') ?? layer?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true })
 }
 
 // ---------- title ----------
@@ -182,18 +195,24 @@ function leavePlay(): void {
   closeSheet()
 }
 
-function kickerFor(track: Track, level: Level, index: number): { kicker: string; name: string } {
+function kickerFor(track: Track, level: Level, index: number): { kicker: string; chapter?: string; name: string } {
   if (track === 'daily') return { kicker: t('dailyTitle'), name: new Date(`${today()}T12:00:00Z`).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'short' }) }
-  const chapter = `${t('chapterN', { n: level.chapter })} · ${t(`chapter.${level.mode}.${level.chapter}`)}`
-  return { kicker: chapter, name: t(track === 'docks' ? 'dockN' : 'levelN', { n: index + 1 }) }
+  return { kicker: t(`chapter.${level.mode}.${level.chapter}`), chapter: t('chapterN', { n: level.chapter }), name: t(track === 'docks' ? 'dockN' : 'levelN', { n: index + 1 }) }
+}
+
+/** "Chapter N · " is dropped on narrow screens by CSS, so the chapter name is never cut. */
+function kickerHtml(label: { kicker: string; chapter?: string }): string {
+  return label.chapter ? `<span class="chn">${label.chapter} · </span>${label.kicker}` : label.kicker
 }
 
 function tipFor(track: Track, level: Level, index: number): string | null {
   if (track === 'docks' && index === 0) return 'tipDocks'
+  if (track === 'docks' && index === 1) return 'tipDocksNext'
   if (track !== 'journey') return null
   if (index === 0) return 'tipTap'
   if (index === 1) return 'tipSwipe'
   if (index === 2) return 'tipLock'
+  if (index === 3) return 'tipOrder'
   const hasRails = (l: Level) => /[-|]/.test(l.rows.join(''))
   if (hasRails(level) && !JOURNEY.slice(0, index).some(hasRails)) return 'tipRails'
   if (level.limit && !JOURNEY.slice(0, index).some((l) => l.limit)) return 'tipLimit'
@@ -205,7 +224,7 @@ function openLevel(track: Track, list: readonly Level[], index: number): void {
   screen = 'play'
   const level = list[index]
   const label = kickerFor(track, level, index)
-  app.innerHTML = playScreen({ ...label, coins: progress.coins, hintLabel: t('hint') })
+  app.innerHTML = playScreen({ kicker: kickerHtml(label), name: label.name, coins: progress.coins, hintLabel: t('hint') })
   const stage = app.querySelector<HTMLElement>('[data-stage]')!
   const board = new BoardView(stage, {
     action: (slides) => void onAction(slides),
@@ -242,7 +261,7 @@ function renderHud(): void {
   const done = progressOf(session)
   app.querySelector<HTMLElement>('[data-progress]')!.textContent = `${done.done}/${done.total}`
   app.querySelector<HTMLElement>('[data-progress-label]')!.textContent = level.mode === 'docks' ? t('slots') : t('cargo')
-  app.querySelector<HTMLElement>('[data-goal]')!.textContent = `${t('best')} ${level.opt}`
+  app.querySelector<HTMLElement>('[data-goal]')!.textContent = `${t('best')} ${parOf(level)}`
   const undoBtn = app.querySelector<HTMLButtonElement>('[data-action="undo"]')!
   undoBtn.disabled = session.history.length === 0
 }
@@ -285,14 +304,14 @@ async function onAction(slides: number[]): Promise<void> {
   // Hints follow the player while they keep to the suggested route.
   const matches = p.hint.length > 0 && slides.every((cell, i) => p.hint[i] === cell)
   p.hint = matches ? p.hint.slice(slides.length) : []
-  if (p.tip && p.tip !== 'tipLock') {
+  if (p.tip && p.tip !== 'tipLock' && p.tip !== 'tipDocks') {
     p.tip = null
     renderTip()
   }
   p.session = res.session
   p.checks.length = p.session.history.length
   clearBanner()
-  if (p.tip === 'tipLock') renderTip()
+  if (p.tip === 'tipLock' || p.tip === 'tipDocks') renderTip()
   await p.board.animate(res.steps, p.session)
   if (play !== p) return
   renderHud()
@@ -434,7 +453,7 @@ function onWin(): void {
   if (p.track === 'daily') {
     const res = completeDaily(progress, today())
     progress = res.progress
-    reward = { stars: 3, newStars: 0, firstClear: res.coins > 0, coins: res.coins, best: false }
+    reward = { stars: 3, newStars: 0, firstClear: res.coins > 0, coins: res.coins, best: false, perfect: p.session.moves <= p.level.opt }
     daily = { streak: res.streak }
   } else {
     const before = p.list.filter((l) => l.chapter === p.level.chapter).every((l) => isCleared(progress, l.id))
@@ -445,10 +464,14 @@ function onWin(): void {
     if (!before && after) platform.happytime()
   }
   p.reward = reward
+  const prompt = collectPrompt(progress)
+  progress = prompt.progress
   persist()
+  // Clearing the unlock level offers the new mode right away, until the first dock is cleared.
+  const offerDocks = p.track === 'journey' && p.level.id === DOCKS_UNLOCK && !isCleared(progress, DOCKS[0].id)
   setTimeout(() => {
     if (play !== p) return
-    openSheet(resultSheet({ reward, moves: p.session.moves, opt: p.level.opt, daily, progress, canDouble: platform.adsEnabled && reward.coins > 0, hasNext: p.index + 1 < p.list.length }))
+    openSheet(resultSheet({ reward, moves: p.session.moves, par: parOf(p.level), daily, progress, prompt: prompt.finish, offerDocks, canDouble: platform.adsEnabled && reward.coins > 0, hasNext: p.index + 1 < p.list.length }))
     updateCoins(reward.coins > 0)
     if (reward.coins > 0) setTimeout(() => sound.play('coin'), 650)
     for (let k = 0; k < reward.stars; k++) setTimeout(() => sound.play('star', k), 360 + k * 160)
@@ -526,7 +549,7 @@ function setSetting(key: string, value: string): void {
   if (screen === 'collection') showCollection()
   if (screen === 'play' && play) {
     const label = kickerFor(play.track, play.level, play.index)
-    app.querySelector('[data-kicker]')!.textContent = label.kicker
+    app.querySelector('[data-kicker]')!.innerHTML = kickerHtml(label)
     app.querySelector('[data-name]')!.textContent = label.name
     renderHud()
   }
@@ -551,7 +574,7 @@ app.addEventListener('click', (event) => {
     }
     case 'daily': void openDaily(); break
     case 'docks':
-      if (!docksOpen()) showToast(t('unlockAt', { n: 30 }))
+      if (!docksOpen()) showToast(t('unlockAt', { n: DOCKS_UNLOCK_LEVEL }))
       else openLevel('docks', DOCKS, Math.max(0, DOCKS.findIndex((l) => !isCleared(progress, l.id))))
       break
     case 'levels': showLevels(play?.track === 'docks' ? 'docks' : levelsTab); break
@@ -596,6 +619,23 @@ app.addEventListener('click', (event) => {
     case 'equip':
       progress = equipFinish(progress, id as FinishId)
       persist()
+      showCollection()
+      break
+    case 'buy-theme': {
+      const bought = buyTheme(progress, id as ThemeId)
+      if (bought) {
+        progress = bought
+        persist()
+        applyTheme()
+        sound.play('coin')
+        showCollection()
+      }
+      break
+    }
+    case 'theme':
+      progress = equipTheme(progress, id as ThemeId)
+      persist()
+      applyTheme()
       showCollection()
       break
   }
