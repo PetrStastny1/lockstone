@@ -106,3 +106,54 @@ test('double coins pays once per result even when tapped twice while the ad runs
   expect(await coinsOf(page)).toBe(coins + reward)
   expect(await silent(page)).toBe(false)
 })
+
+type HintHook = { progress: () => { coins: number; bankedHints: number } }
+const banked = (page: Page) => page.evaluate(() => (window as unknown as { __lockstone: HintHook }).__lockstone.progress().bankedHints)
+
+/** Level 1 with no coins and its chapter's free hint used: the hint button offers the video. */
+async function videoHintOffer(page: Page): Promise<void> {
+  await page.route(SDK_URL, (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_SDK }))
+  await page.goto('/')
+  await page.evaluate(() =>
+    localStorage.setItem('lockstone.save.v1', JSON.stringify({ version: 3, coins: 0, freeHints: ['chapter-1'], settings: { sound: true, vibration: false, lang: 'en' } })),
+  )
+  await page.reload()
+  await page.locator('[data-action="continue"]').click()
+  await expect(page.locator('[data-name]')).toHaveText('Level 1')
+  await page.locator('[data-action="hint"]').click()
+  await page.locator('[data-layer] [data-action="hint-video"]').click()
+  expect(await page.evaluate(() => (window as unknown as { __cg: Cg }).__cg.ads.length)).toBe(1)
+}
+
+const finishAd = (page: Page) => page.evaluate(() => (window as unknown as { __cg: Cg }).__cg.ads[0].adFinished())
+
+test('a video hint shows on the board it was asked on when the player is still there', async ({ page }) => {
+  await videoHintOffer(page)
+  await finishAd(page)
+  await expect(page.locator('.tile.hinted')).toHaveAttribute('data-cell', String(first.solution[0]))
+  expect(await banked(page)).toBe(0)
+  expect(await coinsOf(page)).toBe(0)
+})
+
+test('a video hint finished after leaving the board is banked once and spent on the next hint', async ({ page }) => {
+  await videoHintOffer(page)
+  // Leave the level while the ad is still running.
+  await page.locator('[data-action="pause"]').click()
+  await page.locator('[data-layer] [data-action="home"]').click()
+  await expect(page.locator('[data-action="continue"]')).toBeVisible()
+  await finishAd(page)
+  await expect.poll(() => banked(page)).toBe(1)
+  await expect(page.locator('.tile.hinted')).toHaveCount(0)
+
+  await page.locator('[data-action="continue"]').click()
+  await expect(page.locator('[data-name]')).toHaveText('Level 1')
+  await expect(page.locator('[data-hint-price]')).toHaveText('Free')
+  await page.locator('[data-action="hint"]').click()
+  await expect(page.locator('.tile.hinted')).toHaveAttribute('data-cell', String(first.solution[0]))
+  expect(await banked(page)).toBe(0)
+  expect(await coinsOf(page)).toBe(0)
+  // A late second callback of the same ad grants nothing more.
+  await finishAd(page)
+  expect(await banked(page)).toBe(0)
+  expect(await page.evaluate(() => (window as unknown as { __cg: Cg }).__cg.ads.length)).toBe(1)
+})

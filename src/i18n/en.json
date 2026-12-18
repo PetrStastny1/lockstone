@@ -105,6 +105,8 @@
   "colour.1": "teal",
   "colour.2": "indigo",
   "freeHintUsed": "Free hint used · one per chapter",
+  "hintBanked": "Hint saved · your next hint is free",
+  "bankedHintUsed": "Saved hint used",
   "tipCost": "From here on, dead ends show up late and undone moves count. Plan the order.",
   "continueLevel": "Continue · Level {n}",
   "confirmBuy": "Buy {name} for {n} coins?",

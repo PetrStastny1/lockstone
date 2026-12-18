@@ -66,6 +66,16 @@ test('used free hints are kept; saves without the field or with junk start with 
   assert.deepEqual(parseProgress(JSON.stringify({ ...p, freeHints: ['chapter-2', 'x', 7, 'chapter-2', 'journey-3'] })).freeHints, ['chapter-2'])
 })
 
+test('banked video hints are kept; saves without the field or with junk start with none', () => {
+  const p = { ...freshProgress(), bankedHints: 2 }
+  assert.equal(parseProgress(JSON.stringify(p)).bankedHints, 2)
+  const { bankedHints: _drop, ...old } = p
+  assert.equal(parseProgress(JSON.stringify(old)).bankedHints, 0)
+  assert.equal(parseProgress(JSON.stringify({ ...p, bankedHints: -1 })).bankedHints, 0)
+  assert.equal(parseProgress(JSON.stringify({ ...p, bankedHints: 'many' })).bankedHints, 0)
+  assert.equal(parseProgress(JSON.stringify({ ...p, bankedHints: 1e9 })).bankedHints, 99)
+})
+
 const ids = (prefix: string, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `${prefix}${from + i}`)
 const v2 = (stars: Record<string, number>, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ version: 2, coins: 300, stars, best: { j3: 7, d2: 9 }, owned: ['ivory'], finish: 'ivory', prompted: [], themes: ['atelier'], theme: 'atelier', freeHints: [], daily: { last: null, streak: 0, best: 0 }, settings: { sound: true, vibration: true, lang: null }, ...extra })

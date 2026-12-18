@@ -105,6 +105,8 @@
   "colour.1": "tyrkysová",
   "colour.2": "indigová",
   "freeHintUsed": "Rada zdarma využita · jedna na kapitolu",
+  "hintBanked": "Rada uložena · další rada je zdarma",
+  "bankedHintUsed": "Uložená rada využita",
   "tipCost": "Odteď se slepá ulička ukáže později a vrácené tahy se počítají. Naplánuj pořadí.",
   "continueLevel": "Pokračovat · Úroveň {n}",
   "confirmBuy": "Koupit {name} za {n} mincí?",

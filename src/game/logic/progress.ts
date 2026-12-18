@@ -53,6 +53,8 @@ export interface Progress {
   theme: ThemeId
   /** Chapters whose free hint was used (`chapter-3`; see assist.ts). */
   freeHints: string[]
+  /** Hints earned by a video on a board the player had left before it ended: the next hint anywhere is free. */
+  bankedHints: number
   /**
    * Levels open regardless of order: what a version 2 save had unlocked in the old separate Journey and Docks lists
    * (see save.ts), so merging the two into one campaign never locks a level the player could already play.
@@ -74,6 +76,7 @@ export function freshProgress(): Progress {
     themes: ['atelier'],
     theme: 'atelier',
     freeHints: [],
+    bankedHints: 0,
     opened: [],
     daily: { last: null, streak: 0, best: 0 },
     settings: { sound: true, vibration: true, lang: null },
@@ -144,6 +147,19 @@ export function spend(progress: Progress, amount: number): Progress | null {
 /** Marks the chapter's free hint as used. */
 export function useFreeHint(progress: Progress, key: string): Progress {
   return progress.freeHints.includes(key) ? progress : { ...progress, freeHints: [...progress.freeHints, key] }
+}
+
+/** Upper bound of banked hints kept in a save (one per watched video, so far above any real use). */
+export const MAX_BANKED_HINTS = 99
+
+/** Banks one hint earned by a video that could no longer be shown on the board it was asked on. */
+export function bankHint(progress: Progress): Progress {
+  return { ...progress, bankedHints: Math.min(MAX_BANKED_HINTS, progress.bankedHints + 1) }
+}
+
+/** Takes one banked hint; null when there is none. */
+export function useBankedHint(progress: Progress): Progress | null {
+  return progress.bankedHints > 0 ? { ...progress, bankedHints: progress.bankedHints - 1 } : null
 }
 
 export const hasFreeHint = (progress: Progress, key: string | null): boolean => key !== null && !progress.freeHints.includes(key)

@@ -18,11 +18,13 @@ import {
   completeLevel,
   continueIndex,
   equipFinish,
+  bankHint,
   hasFreeHint,
   isCleared,
   isUnlocked,
   liveStreak,
   spend,
+  useBankedHint,
   useFreeHint,
   type FinishId,
   type Progress,
@@ -315,7 +317,7 @@ function renderHud(): void {
   app.querySelector<HTMLElement>('[data-goal]')!.textContent = `${t('best')} ${parOf(level)}`
   const undoBtn = app.querySelector<HTMLButtonElement>('[data-action="undo"]')!
   undoBtn.disabled = session.history.length === 0
-  const free = hasFreeHint(progress, freeHintKey(level)) && play.track !== 'daily'
+  const free = (hasFreeHint(progress, freeHintKey(level)) && play.track !== 'daily') || progress.bankedHints > 0
   const price = app.querySelector<HTMLElement>('[data-hint-price]')
   if (price) price.innerHTML = free ? t('free') : `<span class="coin sm" aria-hidden="true"></span>${HINT_PRICE}`
 }
@@ -524,18 +526,21 @@ async function requestHint(): Promise<void> {
     showStuck()
     return
   }
+  // The chapter's free hint first, then a hint banked from a video, then coins.
   const free = p.track !== 'daily' && hasFreeHint(progress, freeHintKey(p.level))
-  if (!free && progress.coins < hintPrice(1)) {
+  const banked = !free && progress.bankedHints > 0
+  if (!free && !banked && progress.coins < hintPrice(1)) {
     if (platform.adsEnabled) openSheet(hintSheet(progress.coins, true))
     else showToast(t('noCoins'))
     return
   }
-  await runHint(free ? 'free' : 'coins')
+  await runHint(free ? 'free' : banked ? 'banked' : 'coins')
 }
 
-async function runHint(paidWith: 'coins' | 'video' | 'free'): Promise<void> {
+/** Shows the hint on the current board and takes its price. True when the hint was shown. */
+async function runHint(paidWith: 'coins' | 'video' | 'free' | 'banked'): Promise<boolean> {
   const p = play
-  if (!p) return
+  if (!p) return false
   const session = p.session
   const label = app.querySelector<HTMLElement>('[data-hint-label]')
   const btn = label?.closest<HTMLElement>('.ctl')
@@ -544,20 +549,20 @@ async function runHint(paidWith: 'coins' | 'video' | 'free'): Promise<void> {
   const result = await solver.solve('hint', p.level, session.cells)
   btn?.classList.remove('busy')
   if (label) label.textContent = t('hint')
-  if (play !== p || p.session !== session) return
+  if (play !== p || p.session !== session) return false
   if (result.status === 'stuck') {
     p.checks[session.history.length] = 'stuck'
     if (p.deadFrom === null) p.deadFrom = session.history.length
     showStuck()
-    return
+    return false
   }
-  if (result.status !== 'solved' || result.path.length === 0) return
+  if (result.status !== 'solved' || result.path.length === 0) return false
   if (paidWith === 'coins') {
     const price = hintPrice(result.path.length)
     if (progress.coins < price) {
       if (platform.adsEnabled) openSheet(hintSheet(progress.coins, true))
       else showToast(t('noCoins'))
-      return
+      return false
     }
     progress = spend(progress, price)!
     persist()
@@ -566,6 +571,12 @@ async function runHint(paidWith: 'coins' | 'video' | 'free'): Promise<void> {
     progress = useFreeHint(progress, freeHintKey(p.level)!)
     persist()
     showToast(t('freeHintUsed'))
+  } else if (paidWith === 'banked') {
+    const used = useBankedHint(progress)
+    if (!used) return false
+    progress = used
+    persist()
+    showToast(t('bankedHintUsed'))
   }
   // The whole path to the next lock, one highlighted tile at a time, and the delivery order as colour chips.
   const plan = hintPlan(p.level, session.cells, result.path)
@@ -575,15 +586,29 @@ async function runHint(paidWith: 'coins' | 'video' | 'free'): Promise<void> {
   renderTip()
   renderHud()
   sound.play('select')
+  return true
 }
 
+/**
+ * A video hint belongs to the board it was asked on (Lightlock's rule): shown there if the player is still on it,
+ * otherwise (left the level, solved it, or the hint could not be shown) banked as one free hint. Granted exactly once:
+ * this is the only place the reward of this ad is handled.
+ */
 async function watchForHint(): Promise<void> {
+  const askedOn = play
   closeSheet()
   platform.gameplayStop()
   const watched = await platform.rewarded(adHooks)
-  if (play?.started) platform.gameplayStart()
-  if (watched) await runHint('video')
-  else showToast(t('noVideo'))
+  if (play?.started && !play.done) platform.gameplayStart()
+  if (!watched) {
+    showToast(t('noVideo'))
+    return
+  }
+  if (askedOn && play === askedOn && !askedOn.done && (await runHint('video'))) return
+  progress = bankHint(progress)
+  persist()
+  if (play) renderHud()
+  showToast(t('hintBanked'))
 }
 
 function onWin(): void {

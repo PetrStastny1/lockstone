@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { HINT_PRICE, buyFinish, buyTheme, collectPrompt, completeDaily, completeLevel, dailySettled, equipFinish, equipTheme, freshProgress, isUnlocked, liveStreak, nextFinish, seals, spend } from './progress.ts'
+import { HINT_PRICE, MAX_BANKED_HINTS, bankHint, buyFinish, buyTheme, collectPrompt, completeDaily, completeLevel, dailySettled, equipFinish, equipTheme, freshProgress, isUnlocked, liveStreak, nextFinish, seals, spend, useBankedHint } from './progress.ts'
 import type { Level } from './rules.ts'
 
 const level = (id: string, opt = 20, chapter = 1, par = opt): Level => ({ id, mode: 'journey', w: 2, h: 1, rows: ['A_'], targets: [1], opt, par, solution: [], chapter })
@@ -109,4 +109,18 @@ test('levels unlock in order and chapter seals need every level', () => {
   assert.deepEqual(seals(p, list).map((s) => s.cleared), [false, false])
   p = completeLevel(p, list[1], 30).progress
   assert.deepEqual(seals(p, list).map((s) => [s.cleared, s.perfect]), [[true, false], [false, false]])
+})
+
+test('a video hint banked away from its board is one free hint, used exactly once', () => {
+  const p0 = freshProgress()
+  assert.equal(p0.bankedHints, 0)
+  assert.equal(useBankedHint(p0), null)
+  const banked = bankHint(p0)
+  assert.equal(banked.bankedHints, 1)
+  assert.equal(banked.coins, p0.coins)
+  const used = useBankedHint(banked)!
+  assert.equal(used.bankedHints, 0)
+  assert.equal(used.coins, p0.coins)
+  assert.equal(useBankedHint(used), null)
+  assert.equal(bankHint({ ...p0, bankedHints: MAX_BANKED_HINTS }).bankedHints, MAX_BANKED_HINTS)
 })

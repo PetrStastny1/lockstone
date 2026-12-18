@@ -1,5 +1,5 @@
 // Versioned save on top of a localStorage-shaped store. Private mode, quota and corrupt data never break the game.
-import { FINISHES, THEMES, freshProgress, type FinishId, type Progress, type ThemeId } from '../logic/progress.ts'
+import { FINISHES, THEMES, MAX_BANKED_HINTS, freshProgress, type FinishId, type Progress, type ThemeId } from '../logic/progress.ts'
 
 export const SAVE_KEY = 'lockstone.save.v1'
 
@@ -36,7 +36,8 @@ export function oldUnlocks(stars: Progress['stars']): string[] {
 /**
  * Accepts only well-formed fields from stored JSON; anything else falls back to a fresh value.
  * Version 1 (before the critic fixes) migrates: the new fields start empty and every earned star, coin and finish is
- * kept. `freeHints` was added to version 2 later; saves without it start with every free hint unused.
+ * kept. `freeHints` was added to version 2 later; saves without it start with every free hint unused. `bankedHints`
+ * was added to version 3 later; saves without it start with none.
  * Version 2 -> 3 (Docks woven into the Journey as one campaign): stars and bests stay (same ids), what was open stays
  * open (`opened`), and a used free hint of Journey chapter N is the used hint of campaign chapter N (the chapters
  * keep their Journey levels; a used Docks hint is dropped, so nobody loses a free hint).
@@ -89,6 +90,7 @@ export function parseProgress(raw: string | null): Progress {
     themes: [...new Set(themes)],
     theme,
     freeHints,
+    bankedHints: Math.min(MAX_BANKED_HINTS, count(data.bankedHints, 0)),
     opened,
     daily: {
       last: typeof daily.last === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(daily.last) ? daily.last : null,
