@@ -37,7 +37,7 @@ A full tray of stone tiles with exactly one gap: slide tiles into the gap to car
 
 ## Help
 
-- **Stuck detection:** after each move a worker checks whether the level can still be finished. If not, a gentle bar says "No way to finish from here" with **Undo to last good position** (free).
+- **Stuck detection:** after each move a worker checks whether the level can still be finished. If not, a gentle bar says "No way to finish from here" with **Undo to last good position**. In chapter 1 the bar appears at once; from chapter 2 and in the daily puzzle it appears after 3 more moves, at once on a failed move against a dead line, or immediately when the player asks for a hint. Undone moves count for stars, never more than a Restart would cost (returning to move 0 counts as a Restart).
 - **Hint:** shows the next 5 optimal moves one by one (highlight and arrow on the tile). Costs 50 coins; in the Full Launch build also available for a rewarded ad (alternative to coins). On Basic Launch coins only.
 
 ## Rewards
