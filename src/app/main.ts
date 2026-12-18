@@ -340,12 +340,18 @@ function doUndo(): void {
   if (p.checks[prev.history.length] === 'stuck') showStuck()
 }
 
-function undoToGood(): void {
+/** Rewinds to the latest earlier position the solver can still finish (checked on demand, newest first). */
+async function undoToGood(): Promise<void> {
   const p = play
-  if (!p) return
-  let k = p.session.history.length - 1
-  while (k > 0 && p.checks[k] !== 'solved') k--
-  p.session = rewindTo(p.session, Math.max(0, k))
+  if (!p || p.board.busy) return
+  const session = p.session
+  let k = session.history.length - 1
+  for (; k > 0; k--) {
+    if (p.checks[k] === undefined) p.checks[k] = (await solver.solve('hint', p.level, session.history[k].cells)).status
+    if (play !== p || p.session !== session) return
+    if (p.checks[k] === 'solved') break
+  }
+  p.session = rewindTo(session, Math.max(0, k))
   p.hint = []
   p.board.sync(p.session)
   clearBanner()
@@ -569,7 +575,7 @@ app.addEventListener('click', (event) => {
       openSheet(pauseSheet(progress))
       break
     case 'undo': doUndo(); break
-    case 'undo-good': undoToGood(); break
+    case 'undo-good': void undoToGood(); break
     case 'restart': doRestart(); break
     case 'hint': void requestHint(); break
     case 'hint-coins': closeSheet(); void runHint('coins'); break

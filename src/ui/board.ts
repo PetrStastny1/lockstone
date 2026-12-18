@@ -207,7 +207,7 @@ export class BoardView {
     const style = getComputedStyle(this.host)
     const availW = rect.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - pad * 2
     const availH = rect.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - pad * 2
-    const cell = Math.max(28, Math.floor(Math.min(availW / vw, availH / vh, 150)))
+    const cell = Math.max(28, Math.floor(Math.min(availW / vw, availH / vh, 180)))
     this.tray.style.setProperty('--cell', `${cell}px`)
   }
 
