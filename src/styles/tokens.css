@@ -69,8 +69,52 @@
   --dock-gutter: 6px;
   --slot-edge: #fffaf1;
 
-  --font-ui: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-ui: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Game type: the heaviest rounded system face (no web font download); numbers, logo, titles and buttons. */
+  --font-display: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", "Segoe UI Black", "Segoe UI", Roboto, system-ui, sans-serif;
+  --w-display: 900;
+
+  /* Game chrome v2 "Harbour dusk" (docs/decisions/LOG.md, game UI gate): a scene behind every screen, white type on
+     it, chunky buttons with a solid lip that presses down, cream panels with ribbons. */
+  --scene-sky: linear-gradient(180deg, #10284a 0%, #1d4f78 46%, #3d7fa0 66%, #f0a35a 74%, #1a3c5e 74.2%, #0d2440 100%);
+  --scene-glow: radial-gradient(55% 22% at 50% 73%, #ffc56f88, transparent 70%), radial-gradient(40% 30% at 85% 12%, #9fd8ff2e, transparent 70%);
+  --scene-sea: repeating-linear-gradient(180deg, #ffffff14 0 2px, transparent 2px 11px);
+  --drift: #ffffff12;
+  --drift-edge: #ffffff24;
+  --scene-ink: #ffffff;
+  --scene-ink-2: #cfe3f2;
+  --scene-chip: #0b1d3399;
+  --scene-chip-edge: #ffffff40;
+  --text-lift: 0 2px 0 #0a1a2e99, 0 4px 12px #0a1a2e66;
+  --cta: #ffad14;
+  --cta-hi: #ffd65c;
+  --cta-edge: #b46400;
+  --cta-ink: #4a2400;
+  --btn2: #2a95c4;
+  --btn2-hi: #5ccbf0;
+  --btn2-edge: #135d82;
+  --btn2-ink: #ffffff;
+  --btn3: #fff4df;
+  --btn3-hi: #ffffff;
+  --btn3-edge: #cdb48c;
+  --btn3-ink: #4a3218;
+  --btn-rim: #ffffffd9;
+  --lip: 0.375rem;
+  --panel: #fff6e6;
+  --panel-ink: #3a2612;
+  --panel-ink-2: #7a6248;
+  --ribbon: #e8573a;
+  --ribbon-hi: #ff8a5c;
+  --ribbon-edge: #9c2e18;
+  --node: #fff6e6;
+  --node-edge: #b9996a;
+  --trail: #ffffff66;
+  --star-hi: #fff6b0;
+  --star: #ffc21a;
+  --star-lo: #e08a00;
+  --star-edge: #a05a00;
+  --sunburst: #ffd86638;
+  --padfill-base: #fff7ea;
 
   --s1: 0.25rem;
   --s2: 0.5rem;
@@ -159,4 +203,17 @@
   --groove: #5f6b7a;
   --tile-bevel: 0 1.5px 0 #ffffff90 inset, 0 0 0 1px #ffffff20 inset;
   --tile-drop: 0 7px 10px -4px #05080cb0, 0 2px 3px -1px #05080c80;
+  /* Noir chrome: the same harbour at night, slate panels */
+  --scene-sky: linear-gradient(180deg, #070d18 0%, #121f33 46%, #1d3149 66%, #6b4a3a 74%, #0f1a2a 74.2%, #070d18 100%);
+  --scene-glow: radial-gradient(50% 20% at 50% 73%, #ffb35a44, transparent 70%), radial-gradient(35% 25% at 85% 12%, #cfe3ff22, transparent 70%);
+  --panel: #3c4653;
+  --panel-ink: #f1f4f7;
+  --panel-ink-2: #b9c3ce;
+  --btn3: #5a6878;
+  --btn3-hi: #73839a;
+  --btn3-edge: #2a333e;
+  --btn3-ink: #f1f4f7;
+  --node: #d9e1ea;
+  --node-edge: #6d7a8a;
+  --padfill-base: #46515f;
 }

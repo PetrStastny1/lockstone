@@ -157,7 +157,7 @@ function nextJourney(): { index: number; label: string; sub: string } {
   const index = continueIndex(progress, LEVELS)
   const level = LEVELS[index]
   const fresh = Object.keys(progress.stars).length === 0
-  return { index, label: fresh ? t('play') : t('continue'), sub: `${t('levelN', { n: index + 1 })} · ${t(`chapter.${level.chapter}`)}` }
+  return { index, label: fresh ? t('play') : t('continue'), sub: `${t('levelN', { n: index + 1 })}${level.mode === 'docks' ? ` · ${t('docksLevel')}` : ''}` }
 }
 
 function showTitle(): void {
@@ -171,6 +171,7 @@ function showTitle(): void {
     dailyOpen: dailyOpen(),
     dailySolved: progress.daily.last === today(),
     dailyLabel: progress.daily.last === today() ? t('solvedToday', { h: hoursToNextDaily() }) : streak > 0 ? t('streakDays', { n: streak }) : t('streakNone'),
+    streak,
   })
   void runDemo()
 }
@@ -523,8 +524,11 @@ async function runHint(paidWith: 'coins' | 'video' | 'free'): Promise<void> {
   if (!p) return
   const session = p.session
   const label = app.querySelector<HTMLElement>('[data-hint-label]')
+  const btn = label?.closest<HTMLElement>('.ctl')
   if (label) label.textContent = t('hintThinking')
+  btn?.classList.add('busy')
   const result = await solver.solve('hint', p.level, session.cells)
+  btn?.classList.remove('busy')
   if (label) label.textContent = t('hint')
   if (play !== p || p.session !== session) return
   if (result.status === 'stuck') {
@@ -599,9 +603,26 @@ function onWin(): void {
     if (play !== p) return
     openSheet(resultSheet({ reward, moves: starMoves(p.session), par: parOf(p.level), daily: daily && { ...daily, hours: hoursToNextDaily(), journeyLevel: nextJourney().index + 1 }, progress, prompt: prompt.finish, canDouble: platform.adsEnabled && reward.coins > 0, hasNext: p.index + 1 < p.list.length }))
     updateCoins(reward.coins > 0)
+    countUp()
     if (reward.coins > 0) setTimeout(() => sound.play('coin'), 650)
     for (let k = 0; k < reward.stars; k++) setTimeout(() => sound.play('star', k), 360 + k * 160)
   }, 750)
+}
+
+/** The coins won on the result panel count up from 0 (instantly with reduced motion). */
+function countUp(): void {
+  const el = document.querySelector<HTMLElement>('[data-countup]')
+  if (!el) return
+  const to = Number(el.dataset.countup)
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const start = performance.now() + 450
+  const step = (now: number) => {
+    const k = Math.min(1, Math.max(0, (now - start) / 600))
+    el.textContent = `+${Math.round(to * (1 - (1 - k) ** 3))}`
+    if (k < 1 && el.isConnected) requestAnimationFrame(step)
+  }
+  el.textContent = '+0'
+  requestAnimationFrame(step)
 }
 
 async function nextLevel(): Promise<void> {
