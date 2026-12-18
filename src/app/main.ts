@@ -147,6 +147,12 @@ function closeSheet(): void {
   document.querySelector('[data-layer]')?.remove()
 }
 
+/** Closes a sheet over a running level (pause, out of moves, hint offer) and reports the play as going on again. */
+function resumePlay(): void {
+  closeSheet()
+  if (play?.started && !play.done && !document.hidden) platform.gameplayStart()
+}
+
 function openSheet(html: string): void {
   closeSheet()
   app.insertAdjacentHTML('beforeend', html)
@@ -453,7 +459,7 @@ function doUndo(): void {
   p.failed = 0
   trimTo(p, prev.history.length)
   p.board.sync(prev)
-  closeSheet()
+  resumePlay()
   renderTip()
   renderHud()
   sound.play('tap')
@@ -488,7 +494,7 @@ async function undoToGood(): Promise<void> {
 function doRestart(): void {
   const p = play
   if (!p) return
-  closeSheet()
+  resumePlay()
   p.session = startSession(p.level)
   p.checks = ['solved']
   p.locks = [false]
@@ -712,7 +718,7 @@ function setSetting(key: string, value: string): void {
 app.addEventListener('click', (event) => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action]')
   if (!target) {
-    if ((event.target as HTMLElement).matches('[data-layer]') && play && !play.done) closeSheet()
+    if ((event.target as HTMLElement).matches('[data-layer]') && play && !play.done) resumePlay()
     return
   }
   const { action, id, value, key } = target.dataset
@@ -733,10 +739,7 @@ app.addEventListener('click', (event) => {
     case 'collection': showCollection(); break
     case 'settings': openSheet(settingsSheet(progress)); break
     case 'set': if (key && value) setSetting(key, value); break
-    case 'close':
-      closeSheet()
-      if (play?.started && !play.done) platform.gameplayStart()
-      break
+    case 'close': resumePlay(); break
     case 'home': showTitle(); break
     case 'pause':
       if (play?.started && !play.done) platform.gameplayStop()
@@ -746,7 +749,7 @@ app.addEventListener('click', (event) => {
     case 'undo-good': void undoToGood(); break
     case 'restart': doRestart(); break
     case 'hint': void requestHint(); break
-    case 'hint-coins': closeSheet(); void runHint('coins'); break
+    case 'hint-coins': resumePlay(); void runHint('coins'); break
     case 'hint-video': void watchForHint(); break
     case 'next': void nextLevel(); break
     case 'replay': if (play) openLevel(play.track, play.list, play.index); break
@@ -802,7 +805,7 @@ document.addEventListener('keydown', (event) => {
   if (screen !== 'play' || !play) return
   const layer = document.querySelector('[data-layer]')
   if (layer) {
-    if (event.key === 'Escape' && !play.done) closeSheet()
+    if (event.key === 'Escape' && !play.done) resumePlay()
     return
   }
   const dirs: Record<string, 'up' | 'down' | 'left' | 'right'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
