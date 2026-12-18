@@ -291,6 +291,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 @media (max-width: 380px) {
   .ctl { padding: 0 var(--s2); gap: var(--s1); font-size: 0.9375rem; }
+  .ctl .price { padding: 0.125rem 0.375rem; font-size: 0.75rem; }
+  .ctl.hint .ic { display: none; }
 }
 @media (max-height: 700px) and (max-width: 899px) {
   .topbar { min-height: 3.25rem; padding-top: var(--s2); padding-bottom: var(--s2); }
