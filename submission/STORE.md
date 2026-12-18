@@ -10,17 +10,17 @@ Slide stone tiles through a single gap, deliver the coloured ones to their frame
 ## Description (EN)
 A tray full of stone tiles and exactly one empty space. Slide tiles into the gap to carry each coloured tile to its frame. The moment it arrives it locks in place and becomes a wall — so the order you deliver in matters, and one careless lock can close the only way through.
 
-- 150 handcrafted-feeling levels in 10 chapters, every one checked by a solver
+- 150 solver-checked levels in 10 chapters, plus 45 Docks
 - Rails, passages, three cargo and counted-move trays
 - Docks mode: every tile is coloured; fill each lane from its exit
 - A new Daily puzzle every day with a streak
-- Earn stars for the fewest moves and coins for every clear; collect eight tile finishes
+- Earn stars for the fewest moves and coins for every clear; collect eight tile finishes and the Noir board theme
 - Smart moves: swipe a tile and the gap walks around it for you
-- Free undo, hints, and a gentle warning when a tray can no longer be finished
+- Undo, hints that show the way to the next lock and the order to lock in (one free per chapter), and a warning when a tray can no longer be finished
 
 ## Controls
 - Mouse / touch: tap a tile next to the gap (or in its row/column) to slide it; drag or swipe a tile to move it one cell — the gap goes around by itself. Tap a tile to show arrows.
-- Keyboard: arrows slide into the gap, Tab selects a coloured tile, Shift+arrows or WASD move it, Z undo, R restart, H hint, Esc / P pause.
+- Keyboard: arrows slide into the gap, Tab selects a coloured tile, Shift+arrows or WASD move it, Z undo, R restart, H hint, P pause.
 
 ## Krátký popis (CS)
 Posouvej kamenné kostky přes jedinou mezeru, doveď barevné do jejich rámečků — a tam je navždy zamkni.

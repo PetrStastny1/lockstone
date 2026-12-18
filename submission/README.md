@@ -6,9 +6,9 @@ Nothing here has been uploaded. Uploading needs Petr's explicit consent via skil
 |---|---|
 | Basic Launch build (no ads, SDK for gameplay events / mute / locale) | `build-crazygames/`, `lockstone-crazygames-basic.zip` |
 | Full Launch build (rewarded hint + double coins, midgame between levels) | `build-crazygames-full/`, `lockstone-crazygames-full.zip` |
-| Covers 1920×1080, 800×1200, 800×800 (title only, real renders) | `covers/*.png|jpg` |
-| Videos 18 s, 1080p, 16:9 and 2:3, no audio, open on the static cover | `video/*.mp4` |
-| Covers vs game side by side | `compare.jpg` |
+| Covers 1920×1080, 800×1200, 800×800 (title only, real renders: Docks yard in Noir, big locks) | `covers/*.png|jpg` |
+| Videos ~17–18 s, 1080p, 16:9 and 2:3, no audio: cover, Docks in Noir (lock within 1 s), a Journey tray, Docks ending on the stars; no menus | `video/*.mp4` |
+| Cover options at grid size (240 px) | `covers-compare-240.jpg` (`node tools/capture/covers-compare.ts <url> <dir>`) |
 | Store texts | `STORE.md` |
 | Independent pre-submission check | `../docs/review/CRITIC-pred-odeslanim.md` |
 
