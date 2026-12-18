@@ -6,6 +6,7 @@ import { parseCells, type Level } from '../../src/game/logic/rules.ts'
 import { analyse, type Analysis } from '../../src/game/logic/solver.ts'
 import { docksCandidate, journeyCandidate, type DocksSpec, type JourneySpec } from '../../src/game/logic/generate.ts'
 import { seeded } from '../../src/game/logic/random.ts'
+import { naiveShare } from '../../src/game/logic/naive.ts'
 
 const OUT = new URL('./out/', import.meta.url)
 const CAP = 600_000
@@ -21,17 +22,19 @@ interface Chapter<S> {
   limited?: (pos: number) => boolean
   minTraps?: number
   minOpt?: number
+  /** Every pick with two or more cargo must have an ordering decision (the naive player fails in some order). */
+  requireOrder?: boolean
   maxOpt?: number
 }
 
 const JOURNEY: Chapter<J>[] = [
-  { specs: [j(4, 3, 0, 1), j(5, 3, 0, 1), j(5, 4, 1, 1), j(5, 4, 2, 2, 0, 0, 1), j(6, 4, 2, 2, 0, 0, 1)], pool: 60, maxOpt: 30 },
+  { specs: [j(4, 3, 0, 1), j(5, 4, 1, 1), j(5, 4, 2, 2, 0, 0, 1), j(6, 4, 2, 2, 0, 0, 1), j(5, 4, 1, 2, 0, 0, 1)], pool: 45, maxOpt: 30, requireOrder: true },
   { specs: [j(6, 4, 3, 2), j(5, 5, 4, 2), j(6, 4, 4, 2), j(5, 4, 2, 2, 0, 0, 1)], pool: 70, minTraps: 1 },
-  { specs: [j(5, 4, 1, 1, 1, 1), j(6, 4, 2, 1, 2, 1), j(6, 4, 2, 2, 1, 1), j(5, 5, 3, 2, 1, 1)], pool: 70 },
+  { specs: [j(6, 4, 2, 2, 1, 1, 1), j(5, 5, 3, 2, 1, 1, 1), j(6, 4, 3, 2, 2, 0, 1), j(5, 4, 2, 2, 1, 0, 1)], pool: 45, requireOrder: true },
   { specs: [j(5, 4, 1, 3), j(6, 4, 3, 3), j(5, 5, 4, 3)], pool: 60 },
   { specs: [j(6, 4, 3, 2), j(5, 5, 4, 2), j(6, 4, 2, 2, 1, 0)], pool: 70, minTraps: 1, limited: (p) => p % 5 !== 1 },
   { specs: [j(6, 4, 4, 2, 1, 1), j(5, 5, 4, 2, 1, 1), j(6, 5, 5, 2, 1, 1)], pool: 70, minTraps: 1 },
-  { specs: [j(7, 5, 6, 2, 0, 0, 1), j(6, 5, 5, 2, 0, 0, 1), j(7, 5, 7, 2, 1, 0, 1)], pool: 40, minOpt: 14 },
+  { specs: [j(7, 5, 6, 2, 0, 0, 1), j(6, 5, 5, 2, 0, 0, 1), j(7, 5, 7, 2, 1, 0, 1)], pool: 30, minOpt: 14, requireOrder: true },
   { specs: [j(5, 4, 3, 3, 1, 0), j(4, 4, 0, 3, 0, 1), j(6, 4, 4, 3, 0, 1)], pool: 60 },
   { specs: [j(6, 4, 3, 3), j(5, 5, 4, 2, 1, 1), j(6, 5, 5, 2)], pool: 70, minTraps: 1, minOpt: 14, limited: (p) => p % 5 !== 1 },
   { specs: [j(6, 4, 3, 3), j(5, 5, 4, 3), j(7, 5, 6, 2, 1, 1), j(5, 4, 3, 3, 1, 0)], pool: 80, minTraps: 1, limited: (p) => p % 2 === 0 },
@@ -81,6 +84,7 @@ function pool<S>(mode: 'journey' | 'docks', ch: Chapter<S>, seed: number): Score
     if (!a || a.opt < (ch.minOpt ?? 6)) continue
     if (ch.maxOpt && a.opt > ch.maxOpt) continue
     if (ch.minTraps && a.trapMoves < ch.minTraps) continue
+    if (ch.requireOrder && (level.targets?.length ?? 0) > 1 && naiveShare(level) === 1) continue
     out.push({ level, a, score: difficulty(level, a) })
   }
   return out.sort((x, y) => x.score - y.score)

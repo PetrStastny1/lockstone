@@ -307,8 +307,12 @@ async function onAction(slides: number[]): Promise<void> {
     return
   }
   if (p.hint.length) p.board.showHint(p.hint[0])
-  void checkSolvable()
+  // Quick players make many moves in a row; only the position they stop at is worth a solver run.
+  window.clearTimeout(checkTimer)
+  checkTimer = window.setTimeout(() => void checkSolvable(), 250)
 }
+
+let checkTimer = 0
 
 async function checkSolvable(): Promise<void> {
   const p = play

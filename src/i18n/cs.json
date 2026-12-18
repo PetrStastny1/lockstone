@@ -37,7 +37,7 @@
   "off": "Vypnuto",
   "won": "Zamčeno",
   "wonDaily": "Denní hádanka vyřešena",
-  "movesOf": "{moves} tahů · 3★ do {opt}",
+  "movesOf": "Tahy {moves} · 3★ do {opt}",
   "newBest": "Nový rekord",
   "coinsEarned": "+{n} mincí",
   "next": "Další",
@@ -92,5 +92,6 @@
   "tipDocks": "Každá kostka má barvu. Plň každou dráhu od jejího východu.",
   "keys": "Šipky posouvají · Shift+šipky hýbou vybranou · Z zpět · R znovu · H nápověda",
   "dailyNew": "Každý den nová hádanka",
-  "comingTomorrow": "Další hádanka za {h} h"
+  "comingTomorrow": "Další hádanka za {h} h",
+  "finishReady": "Vzhled {name} si už můžeš vzít"
 }

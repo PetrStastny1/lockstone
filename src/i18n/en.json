@@ -37,7 +37,7 @@
   "off": "Off",
   "won": "Locked in",
   "wonDaily": "Daily solved",
-  "movesOf": "{moves} moves · 3★ at {opt}",
+  "movesOf": "Moves {moves} · 3★ at {opt}",
   "newBest": "New best",
   "coinsEarned": "+{n} coins",
   "next": "Next",
@@ -92,5 +92,6 @@
   "tipDocks": "Every tile has a colour. Fill each lane from its exit.",
   "keys": "Arrows slide · Shift+arrows move selected · Z undo · R restart · H hint",
   "dailyNew": "A new puzzle every day",
-  "comingTomorrow": "Next puzzle in {h} h"
+  "comingTomorrow": "Next puzzle in {h} h",
+  "finishReady": "{name} is ready to collect"
 }

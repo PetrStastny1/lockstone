@@ -100,7 +100,9 @@ export interface ResultModel {
 
 export function resultSheet(m: ResultModel): string {
   const next = nextFinish(m.progress)
-  const bar = next
+  const bar = next && m.progress.coins >= next.price
+    ? `<div class="progressbar"><div class="bar"><i style="--p:100%"></i></div><button class="btn ghost" data-action="collection">${icon('gem')} ${t('finishReady', { name: t(`finish.${next.id}`) })}</button></div>`
+    : next
     ? `<div class="progressbar"><div class="bar"><i style="--p:${Math.min(100, Math.round((m.progress.coins / next.price) * 100))}%"></i></div><small>${t('toNext', { have: Math.min(m.progress.coins, next.price), price: next.price, name: t(`finish.${next.id}`) })}</small></div>`
     : `<div class="progressbar"><small>${t('allFinishes')}</small></div>`
   const stars = `<div class="bigstars" aria-label="${m.reward.stars}/3">${[1, 2, 3].map((k) => `<i class="star${k <= m.reward.stars ? ' on' : ''}" style="--delay:${200 + k * 160}ms"></i>`).join('')}</div>`
