@@ -5,17 +5,30 @@ export class Sound {
   private ctx: AudioContext | null = null
   private master: GainNode | null = null
   private enabled = true
-  private forced = false
+  /** Silence asked for by the portal's settings and by a running ad, kept apart so one never clears the other. */
+  private portalMuted = false
+  private adMuted = false
 
   setEnabled(on: boolean): void {
     this.enabled = on
     this.apply()
   }
 
-  /** The portal (or an ad) asks for silence. */
-  setForcedMute(muted: boolean): void {
-    this.forced = muted
+  /** The portal asks for silence (its mute setting). */
+  setPortalMute(muted: boolean): void {
+    this.portalMuted = muted
     this.apply()
+  }
+
+  /** An ad is playing. */
+  setAdMute(muted: boolean): void {
+    this.adMuted = muted
+    this.apply()
+  }
+
+  /** Nothing is heard: sound is off in the settings, the portal muted the game or an ad is playing. */
+  get silent(): boolean {
+    return !this.enabled || this.portalMuted || this.adMuted
   }
 
   /** iOS needs the context created or resumed inside a user gesture. */
@@ -32,7 +45,7 @@ export class Sound {
   }
 
   private apply(): void {
-    if (this.master) this.master.gain.value = this.enabled && !this.forced ? 0.6 : 0
+    if (this.master) this.master.gain.value = this.silent ? 0 : 0.6
   }
 
   private tone(freq: number, at: number, dur: number, type: OscillatorType, peak: number, glide?: number): void {
@@ -71,7 +84,7 @@ export class Sound {
 
   play(cue: Cue, variant = 0): void {
     const { ctx } = this
-    if (!ctx || !this.enabled || this.forced) return
+    if (!ctx || this.silent) return
     const t = ctx.currentTime + 0.005
     switch (cue) {
       case 'tap':

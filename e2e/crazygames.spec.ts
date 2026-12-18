@@ -30,6 +30,7 @@ window.CrazyGames = { SDK: {
 `
 
 type Cg = { calls: string[]; ads: { adFinished: () => void }[]; listeners: ((s: { muteAudio: boolean }) => void)[] }
+type Hook = { state: () => { silent: boolean }; progress: () => { coins: number } }
 
 async function withFakeSdk(page: Page): Promise<void> {
   await page.route(SDK_URL, (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_SDK }))
@@ -40,6 +41,8 @@ async function withFakeSdk(page: Page): Promise<void> {
 }
 
 const gameplay = (page: Page) => page.evaluate(() => (window as unknown as { __cg: Cg }).__cg.calls.filter((c) => c === 'start' || c === 'stop'))
+const silent = (page: Page) => page.evaluate(() => (window as unknown as { __lockstone: Hook }).__lockstone.state().silent)
+const coinsOf = (page: Page) => page.evaluate(() => (window as unknown as { __lockstone: Hook }).__lockstone.progress().coins)
 
 test('an SDK script that never loads still opens the game (local fallback after the time limit)', async ({ page }) => {
   // The request is never answered, so the page never fires "load".
@@ -77,4 +80,29 @@ test('gameplay starts again whenever the pause sheet is dismissed: Resume, Escap
   await expect(layer).toHaveCount(0)
 
   expect((await gameplay(page)).slice(before)).toEqual(['stop', 'start', 'stop', 'start', 'stop', 'start', 'stop', 'start'])
+})
+
+test('double coins pays once per result even when tapped twice while the ad runs; the portal unmuting mid-ad keeps the ad silent', async ({ page }) => {
+  await withFakeSdk(page)
+  await page.locator('[data-action="continue"]').click()
+  await page.locator(`.tile[data-cell="${first.solution[0]}"]`).click()
+  const double = page.locator('[data-layer] [data-action="double"]')
+  await expect(double).toBeVisible()
+  const coins = await coinsOf(page)
+  const reward = Number((await double.textContent())!.match(/\+(\d+)/)![1])
+
+  // Two taps in the same moment, before the ad has answered.
+  await double.evaluate((b: HTMLElement) => {
+    b.click()
+    b.click()
+  })
+  expect(await page.evaluate(() => (window as unknown as { __cg: Cg }).__cg.ads.length)).toBe(1)
+  expect(await silent(page)).toBe(true)
+  await page.evaluate(() => (window as unknown as { __cg: Cg }).__cg.listeners.forEach((l) => l({ muteAudio: false })))
+  expect(await silent(page)).toBe(true)
+
+  await page.evaluate(() => (window as unknown as { __cg: Cg }).__cg.ads[0].adFinished())
+  await expect(double).toHaveCount(0)
+  expect(await coinsOf(page)).toBe(coins + reward)
+  expect(await silent(page)).toBe(false)
 })

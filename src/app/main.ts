@@ -121,8 +121,8 @@ function applySettings(): void {
 }
 
 const adHooks: AdHooks = {
-  started: () => sound.setForcedMute(true),
-  ended: () => sound.setForcedMute(platform.forcedMute()),
+  started: () => sound.setAdMute(true),
+  ended: () => sound.setAdMute(false),
 }
 
 function showToast(text: string): void {
@@ -858,15 +858,15 @@ document.addEventListener('visibilitychange', () => {
 async function boot(): Promise<void> {
   await platform.init()
   applySettings()
-  sound.setForcedMute(platform.forcedMute())
-  platform.onForcedMuteChange((muted) => sound.setForcedMute(muted))
+  sound.setPortalMute(platform.forcedMute())
+  platform.onForcedMuteChange((muted) => sound.setPortalMute(muted))
   showTitle()
   platform.loadingStop()
 }
 
 if (import.meta.env.DEV) {
   ;(window as unknown as { __lockstone: unknown }).__lockstone = {
-    state: () => ({ screen, level: play?.level.id ?? null, moves: play?.session.moves ?? 0, won: play ? sessionWon(play.session) : false }),
+    state: () => ({ screen, level: play?.level.id ?? null, moves: play?.session.moves ?? 0, won: play ? sessionWon(play.session) : false, silent: sound.silent }),
     progress: () => progress,
   }
 }
