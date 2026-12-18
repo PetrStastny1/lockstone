@@ -59,20 +59,28 @@ export function act(session: Session, slides: readonly number[]): { session: Ses
   return { session: { ...session, cells, ids, moves: session.moves + slides.length, history }, steps }
 }
 
-/** Takes back the last action. `costly`: the slides taken back still count for stars. */
+/**
+ * Star count after taking the board back to `snap`. A return to the start is a Restart (+0, nothing carried over).
+ * Otherwise the slides taken back count, but never more than the moves a Restart would make the player replay to
+ * reach the same position, so taking back is never a worse deal than Restart.
+ */
+function wastedAfter(session: Session, snap: Snapshot, costly: boolean): number {
+  if (snap.moves === 0) return 0
+  return session.wasted + (costly ? Math.min(session.moves - snap.moves, snap.moves) : 0)
+}
+
+/** Takes back the last action. `costly`: the slides taken back still count for stars (see wastedAfter). */
 export function undo(session: Session, costly = false): Session | null {
   const last = session.history.at(-1)
   if (!last) return null
-  const wasted = session.wasted + (costly ? session.moves - last.moves : 0)
-  return { ...session, ...last, history: session.history.slice(0, -1), wasted }
+  return { ...session, ...last, history: session.history.slice(0, -1), wasted: wastedAfter(session, last, costly) }
 }
 
 /** Rewinds to the history entry at `index` (0 = the start). `costly` as for undo. */
 export function rewindTo(session: Session, index: number, costly = false): Session {
   const snap = session.history[index]
   if (!snap) return session
-  const wasted = session.wasted + (costly ? session.moves - snap.moves : 0)
-  return { ...session, ...snap, history: session.history.slice(0, index), wasted }
+  return { ...session, ...snap, history: session.history.slice(0, index), wasted: wastedAfter(session, snap, costly) }
 }
 
 /** Moves the stars are measured on: moves on the board plus undone moves that still count. */

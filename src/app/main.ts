@@ -1,7 +1,7 @@
 import '../styles/main.css'
 import { DOCKS, JOURNEY } from '../content/index.ts'
 import { Haptics, Sound } from '../game/feedback/audio.ts'
-import { forgiving, freeHintKey, hintPlan, hintPrice, stuckVisible, undoCost } from '../game/logic/assist.ts'
+import { followOrder, forgiving, freeHintKey, hintPlan, hintPrice, newLocks, stuckVisible, undoCost } from '../game/logic/assist.ts'
 import { dayKey } from '../game/logic/daily.ts'
 import {
   DAILY_UNLOCK,
@@ -69,6 +69,8 @@ interface Play {
   deadFrom: number | null
   /** The dead-end banner is showing. */
   warned: boolean
+  /** Moves since the last real one that only shook a tile (see onFailed). */
+  failed: number
   hint: number[]
   /** Delivery order from the last hint, as colours (shown as chips). */
   order: number[]
@@ -250,11 +252,7 @@ function openLevel(track: Track, list: readonly Level[], index: number): void {
   const stage = app.querySelector<HTMLElement>('[data-stage]')!
   const board = new BoardView(stage, {
     action: (slides) => void onAction(slides),
-    invalid: (cell) => {
-      board.shake(cell)
-      sound.play('invalid')
-      haptics.buzz(8)
-    },
+    invalid: (cell) => onFailed(cell),
     selected: () => sound.play('select'),
   })
   board.onFit = () => alignPanels(stage, board)
@@ -266,7 +264,7 @@ function openLevel(track: Track, list: readonly Level[], index: number): void {
     }
   }
   const session = startSession(level)
-  play = { track, list, index, level, session, board, checks: ['solved'], locks: [false], deadFrom: null, warned: false, hint: [], order: [], started: false, done: false, tip: tipFor(track, level, index), reward: null, doubled: false }
+  play = { track, list, index, level, session, board, checks: ['solved'], locks: [false], deadFrom: null, warned: false, failed: 0, hint: [], order: [], started: false, done: false, tip: tipFor(track, level, index), reward: null, doubled: false }
   board.load(session, progress.finish, portrait)
   renderHud()
   renderTip()
@@ -345,10 +343,10 @@ async function onAction(slides: number[]): Promise<void> {
       showToast(t('outOfMovesBody', { n: p.level.limit }))
       return
     }
-    p.board.shake(slides.at(-1) ?? 0)
-    sound.play('invalid')
+    onFailed(slides.at(-1) ?? 0)
     return
   }
+  p.failed = 0
   if (!p.started) {
     p.started = true
     platform.gameplayStart()
@@ -357,7 +355,7 @@ async function onAction(slides: number[]): Promise<void> {
   const matches = p.hint.length > 0 && slides.every((cell, i) => p.hint[i] === cell)
   p.hint = matches ? p.hint.slice(slides.length) : []
   const locked = res.steps.some((s) => s.locks)
-  if (locked && p.order.length) p.order = p.order.slice(1)
+  if (locked && p.order.length) p.order = followOrder(p.order, newLocks(p.level, p.session.cells, res.session.cells))
   if (p.tip && p.tip !== 'tipLock' && p.tip !== 'tipDocks') p.tip = null
   p.session = res.session
   const depth = p.session.history.length
@@ -391,6 +389,26 @@ async function onAction(slides: number[]): Promise<void> {
 
 let checkTimer = 0
 
+/**
+ * A move that only shakes a tile. On a dead line (walled-in cargo) it never adds board moves, so the grace before the
+ * dead-end banner would never run out: a shake there shows the banner at once. With the check still pending, run it now.
+ */
+function onFailed(cell: number): void {
+  const p = play
+  if (!p) return
+  p.board.shake(cell)
+  sound.play('invalid')
+  haptics.buzz(8)
+  if (p.done) return
+  p.failed++
+  if (p.deadFrom !== null) {
+    if (stuckVisible(p.level, p.session.moves, movesAt(p.session, p.deadFrom), false, p.failed)) showStuck()
+    return
+  }
+  window.clearTimeout(checkTimer)
+  void checkSolvable()
+}
+
 const solveAt = async (p: Play, session: Session, depth: number) => {
   if (p.checks[depth] === undefined || p.checks[depth] === 'unknown') {
     const cells = depth < session.history.length ? session.history[depth].cells : session.cells
@@ -417,7 +435,7 @@ async function checkSolvable(): Promise<void> {
     }
   }
   p.deadFrom = dead
-  if (stuckVisible(p.level, session.moves, movesAt(session, dead), false)) showStuck()
+  if (stuckVisible(p.level, session.moves, movesAt(session, dead), false, p.failed)) showStuck()
 }
 
 function doUndo(): void {
@@ -427,6 +445,8 @@ function doUndo(): void {
   if (!prev) return
   p.session = prev
   p.hint = []
+  p.order = []
+  p.failed = 0
   trimTo(p, prev.history.length)
   p.board.sync(prev)
   closeSheet()
@@ -447,8 +467,11 @@ async function undoToGood(): Promise<void> {
     if (p.checks[k] === 'solved') break
   }
   k = Math.max(0, k)
+  // Back to the start is a Restart (+0); any other rewind never costs more than Restart (session.ts).
   p.session = rewindTo(session, k, undoCost(p.level, 1) > 0)
   p.hint = []
+  p.order = []
+  p.failed = 0
   trimTo(p, k)
   p.deadFrom = null
   p.warned = false
@@ -467,7 +490,9 @@ function doRestart(): void {
   p.locks = [false]
   p.deadFrom = null
   p.warned = false
+  p.failed = 0
   p.hint = []
+  p.order = []
   p.board.sync(p.session)
   renderTip()
   renderHud()

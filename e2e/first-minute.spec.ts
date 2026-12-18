@@ -189,7 +189,15 @@ test('Noir is bought in the Collection and the gap stays marked on the board', a
   await page.locator('[data-action="continue"]').click()
   const gap = all[3].rows.join('').indexOf('_')
   const w = all[3].w
-  const box = (await page.locator('.gapcell').boundingBox())!
+  // Tiles glide into place when a tray opens: measure once the tray has stopped.
+  let box = (await page.locator('.gapcell').boundingBox())!
+  for (let prev = { x: -1, y: -1 }; Math.abs(prev.x - box.x) + Math.abs(prev.y - box.y) > 0.5; ) {
+    prev = box
+    await page.waitForTimeout(120)
+    box = (await page.locator('.gapcell').boundingBox())!
+  }
+  await page.waitForTimeout(400)
+  box = (await page.locator('.gapcell').boundingBox())!
   const tile = (await page.locator('.tile').first().boundingBox())!
   expect(Math.abs(box.width - tile.width)).toBeLessThan(2)
   // The marker sits on the gap: no tile overlaps it.

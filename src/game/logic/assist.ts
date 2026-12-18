@@ -12,12 +12,41 @@ export const HINT_PRICE_PER_MOVE = 10
 
 export const forgiving = (level: Pick<Level, 'chapter'>): boolean => level.chapter === 1
 
-/** Should the dead-end banner show now? `deadMoves` = moves on the board when the level became unwinnable. */
-export function stuckVisible(level: Pick<Level, 'chapter'>, movesNow: number, deadMoves: number, asked: boolean): boolean {
-  return asked || forgiving(level) || movesNow - deadMoves >= STUCK_GRACE
+/** Failed moves (a tile that only shakes) on a dead line before the dead end is announced: the first one. */
+export const STUCK_FAILS = 1
+
+/**
+ * Should the dead-end banner show now? `deadMoves` = moves on the board when the level became unwinnable.
+ * `failed` = moves since then that only shook a tile (walled-in cargo): they never add board moves, so the grace
+ * would never run out for a player who keeps pulling the same stuck tile.
+ */
+export function stuckVisible(level: Pick<Level, 'chapter'>, movesNow: number, deadMoves: number, asked: boolean, failed = 0): boolean {
+  return asked || forgiving(level) || failed >= STUCK_FAILS || movesNow - deadMoves >= STUCK_GRACE
 }
 
-/** Moves the undo adds to the star count: nothing in forgiving chapters, else every slide taken back. */
+/**
+ * The hint's order chips after an action that locked `colours` (in lock order): a matching lock takes off the first
+ * chip, any other lock means the player left the hint's route and the chips no longer hold, so they go.
+ */
+export function followOrder(order: readonly number[], colours: readonly number[]): number[] {
+  let rest = [...order]
+  for (const c of colours) {
+    if (rest[0] !== c) return []
+    rest = rest.slice(1)
+  }
+  return rest
+}
+
+/** Colours that lock between two positions, in cell order. */
+export function newLocks(level: Level, before: Cells, after: Cells): number[] {
+  const a = lockedMask(level, before)
+  const b = lockedMask(level, after)
+  const out: number[] = []
+  for (let i = 0; i < b.length; i++) if (b[i] && !a[i]) out.push(colourOf(after[i]))
+  return out
+}
+
+/** Whether undo counts for stars at all: not in forgiving chapters. The amount is capped in session.ts (never above Restart). */
 export function undoCost(level: Pick<Level, 'chapter'>, slidesTakenBack: number): number {
   return forgiving(level) ? 0 : Math.max(0, slidesTakenBack)
 }

@@ -71,9 +71,59 @@ test('from chapter 2 a dead end shows only after a few more moves, and undoing i
   await expect(page.locator('.banner.stuck')).toContainText('Undone moves still count')
   await page.locator('[data-action="undo-good"]').click()
   await expect(page.locator('.banner.stuck')).toHaveCount(0)
-  // Everything after the last good position was taken back (the trap and the shuffle), and it shows by the counter.
+  // Everything after the last good position was taken back (the trap and the shuffle). It counts by the counter, but
+  // never more than a Restart: going back to move 0 is a Restart (+0), elsewhere at most the moves kept.
   await expect(page.locator('[data-moves]')).toHaveText(String(found.prefix.length))
-  await expect(page.locator('[data-wasted]')).toHaveText(`+${STUCK_GRACE + 1}`)
+  const cost = Math.min(STUCK_GRACE + 1, found.prefix.length)
+  if (cost === 0) await expect(page.locator('[data-wasted]')).toBeHidden()
+  else await expect(page.locator('[data-wasted]')).toHaveText(`+${cost}`)
+})
+
+test('a wrong first lock: Undo to last good move costs the same as Restart (+0)', async ({ page }) => {
+  const index = all.findIndex((l, i) => l.mode === 'journey' && l.chapter === 2 && i >= 15 && trapAndShuffle(l)?.prefix.length === 0)
+  expect(index).toBeGreaterThan(0)
+  const found = trapAndShuffle(all[index])!
+  await seed(page, save({ stars: cleared(journeyIds.slice(0, index)) }))
+  await page.locator('[data-action="continue"]').click()
+  for (const cell of [found.trap, ...found.shuffle]) await page.locator(`.tile[data-cell="${cell}"]`).click()
+  await expect(page.locator('.banner.stuck')).toBeVisible()
+  await page.locator('[data-action="undo-good"]').click()
+  await expect(page.locator('[data-moves]')).toHaveText('0')
+  await expect(page.locator('[data-wasted]')).toBeHidden()
+})
+
+test('walled-in cargo: a move that only shakes on a dead line shows the dead end at once', async ({ page }) => {
+  const index = all.findIndex((l, i) => l.mode === 'journey' && l.chapter === 2 && i >= 15 && trapAndShuffle(l))
+  const found = trapAndShuffle(all[index])!
+  await seed(page, save({ stars: cleared(journeyIds.slice(0, index)) }))
+  await page.locator('[data-action="continue"]').click()
+  for (const cell of [...found.prefix, found.trap]) await page.locator(`.tile[data-cell="${cell}"]`).click()
+  await expect(page.locator('[data-moves]')).toHaveText(String(found.prefix.length + 1))
+  await page.waitForTimeout(900)
+  await expect(page.locator('.banner.stuck')).toHaveCount(0)
+  // Pulling a tile that cannot move only shakes it and adds no move; the banner must not wait for the grace.
+  await page.locator('.tile.locked').first().click()
+  await expect(page.locator('.banner.stuck')).toBeVisible({ timeout: 1500 })
+  await expect(page.locator('[data-moves]')).toHaveText(String(found.prefix.length + 1))
+})
+
+test('the hint order chips clear on Restart and on Undo', async ({ page }) => {
+  const level = all.find((l) => l.mode === 'journey' && l.chapter === 4)!
+  const index = all.indexOf(level)
+  await seed(page, save({ coins: 200, stars: cleared(journeyIds.slice(0, index)), freeHints: ['journey-4'] }))
+  await page.locator('[data-action="continue"]').click()
+  await page.locator('[data-action="hint"]').click()
+  await expect(page.locator('.banner.order .chip')).toHaveCount(level.targets!.length)
+  await page.locator('.ctl[data-action="restart"]').click()
+  await expect(page.locator('.banner.order')).toHaveCount(0)
+  await page.locator('[data-action="hint"]').click()
+  await expect(page.locator('.banner.order .chip')).toHaveCount(level.targets!.length)
+  const cell = await page.locator('.tile.hinted').getAttribute('data-cell')
+  await page.locator(`.tile[data-cell="${cell}"]`).click()
+  await expect(page.locator('[data-moves]')).toHaveText('1')
+  await page.locator('[data-action="undo"]').click()
+  await expect(page.locator('[data-moves]')).toHaveText('0')
+  await expect(page.locator('.banner.order')).toHaveCount(0)
 })
 
 test('asking for a hint on a dead line shows the dead end for free', async ({ page }) => {
