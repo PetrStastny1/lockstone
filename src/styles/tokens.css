@@ -85,6 +85,7 @@
   --scene-ink-2: #cfe3f2;
   --scene-chip: #0b1d3399;
   --scene-chip-edge: #ffffff40;
+  --scene-chip-solid: #0b1d33e8;
   --text-lift: 0 2px 0 #0a1a2e99, 0 4px 12px #0a1a2e66;
   --cta: #ffad14;
   --cta-hi: #ffd65c;
@@ -108,7 +109,11 @@
   --ribbon-edge: #9c2e18;
   --node: #fff6e6;
   --node-edge: #b9996a;
-  --trail: #ffffff66;
+  --trail: #ffffff8c;
+  /* Locked map node: a solid navy stone with a light rim, readable on the dusk sky (not a see-through ring). */
+  --node-locked: #183150;
+  --node-locked-hi: #2b4b73;
+  --node-locked-edge: #ffffffa6;
   --star-hi: #fff6b0;
   --star: #ffc21a;
   --star-lo: #e08a00;

@@ -201,6 +201,34 @@ test('the "ready to collect" prompt shows once, not after every level', async ({
   await expect(page.locator('[data-layer] .sheet')).not.toContainText('ready to collect')
 })
 
+test('title and map polish: star total as a star chip, Noir preview until Noir is owned, pinned chapter ribbon, solid locked levels', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  // A new player: no star chip yet; the preview board plays the cover's Noir dock with its caption.
+  await expect(page.locator('[data-demo]')).toHaveAttribute('data-theme', 'noir')
+  await expect(page.locator('.tease')).toContainText('Noir')
+  await expect(page.locator('.starcount')).toHaveCount(0)
+  await seed(page, save({ stars: cleared(journeyIds.slice(0, 3)) }))
+  await expect(page.locator('[data-action="levels"] .starcount')).toHaveText('9')
+  await expect(page.locator('[data-action="levels"] .starcount .star.on')).toHaveCount(1)
+  await expect(page.locator('[data-action="levels"] .bubble')).toHaveCount(0)
+  await page.locator('[data-action="levels"]').click()
+  const locked = page.locator('.lvlbtn.locked').first()
+  expect(await locked.evaluate((e) => getComputedStyle(e).opacity)).toBe('1')
+  const ribbon = page.locator('.mapscreen .ribbon').first()
+  expect(await ribbon.evaluate((e) => getComputedStyle(e).position)).toBe('sticky')
+  await page.locator('.mapscreen').evaluate((e) => { e.style.scrollBehavior = 'auto'; e.scrollTop = 500 })
+  // Chapter 1 is still in view: its ribbon stays below the header instead of scrolling away.
+  const bar = (await page.locator('.mapscreen > .topbar').boundingBox())!
+  const r = (await ribbon.boundingBox())!
+  expect(r.y).toBeGreaterThanOrEqual(bar.y + bar.height - 8)
+  expect(r.y).toBeLessThan(bar.y + bar.height + 24)
+  // An owner of Noir sees the preview in their own theme.
+  await seed(page, save({ themes: ['atelier', 'noir'] }))
+  await expect(page.locator('[data-demo]')).not.toHaveAttribute('data-theme', 'noir')
+  await expect(page.locator('.tease')).toHaveCount(0)
+})
+
 test('Noir is bought in the Collection and the gap stays marked on the board', async ({ page }) => {
   await seed(page, save({ coins: 500, stars: cleared(journeyIds.slice(0, 3)) }))
   await page.locator('[data-action="collection"]').click()

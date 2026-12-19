@@ -13,4 +13,4 @@ Nothing here has been uploaded. Uploading needs Petr's explicit consent via skil
 | Independent pre-submission check | `../docs/review/CRITIC-pred-odeslanim.md` |
 
 Rebuild: `npm run build:crazygames`, `npm run build:crazygames-full`. Media: `npx vite --port 5190` then `node tools/capture/media.ts http://127.0.0.1:5190 submission`.
-Orientation: both; initial download ≈ 42 kB gzip (JS+CSS), 4 files (no images or fonts).
+Orientation: both; initial download ≈ 43 kB gzip (JS+CSS), 4 files (no images or fonts).

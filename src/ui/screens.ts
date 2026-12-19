@@ -22,6 +22,8 @@ export interface TitleModel {
   dailySolved: boolean
   /** Days in the live streak (badge on the Daily button). */
   streak: number
+  /** The preview board plays in Noir (the cover's look) for a player who does not own Noir yet. */
+  tease: boolean
 }
 
 /** The scene behind every screen: dusk sky, harbour water and a few drifting stones (CSS only, no images). */
@@ -48,12 +50,12 @@ export function titleScreen(m: TitleModel): string {
       <h1 class="logo"><span>Lock</span><em>stone</em></h1>
       <p class="tagline">${t('tagline')}</p>
     </section>
-    <section class="stage" data-demo></section>
+    <section class="stage" data-demo${m.tease ? ` data-theme="noir"><p class="tease">${icon('gem')}${t('noirTease')}</p>` : '>'}</section>
     <nav class="menu">
       <button class="btn primary play" data-action="continue">${icon('play')}<span class="label"><span>${m.next.label}</span><span class="sub">${m.next.sub}</span></span></button>
       <div class="row">
         ${daily}
-        ${roundBtn('levels', 'map', t('levels'), `<span class="bubble gold">${totalStars(m.progress)}</span>`, '', `${t('levels')} · ${totalStars(m.progress)} ★`)}
+        ${roundBtn('levels', 'map', t('levels'), totalStars(m.progress) > 0 ? `<span class="starcount" aria-hidden="true"><i class="star on"></i>${totalStars(m.progress)}</span>` : '', '', `${t('levels')} · ${totalStars(m.progress)} ★`)}
       </div>
     </nav>
   </main>`

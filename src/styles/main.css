@@ -85,6 +85,11 @@ button:disabled { opacity: 0.5; cursor: default; }
 .bubble { position: absolute; top: -0.375rem; right: -0.625rem; min-width: 1.5rem; height: 1.5rem; padding: 0 0.375rem; display: grid; place-items: center; border-radius: 0.75rem; background: var(--ribbon); color: #fff; font: var(--w-display) 0.75rem/1 var(--font-display); box-shadow: 0 0 0 2px var(--btn-rim); }
 .bubble.ok { background: var(--accent); }
 .bubble.gold { background: var(--star-lo); }
+/* Star total on the Levels button: a dark value chip with a gold star across the knob's lower edge, read as a count
+   (like the hint price), not as a corner notification. */
+.starcount { position: absolute; left: 50%; bottom: -0.75rem; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 0.1875rem; height: 1.5rem; padding: 0 0.5rem 0 0.3125rem; border-radius: 0.75rem; background: var(--scene-chip-solid); box-shadow: 0 0 0 2px var(--star); color: var(--star-hi); font: var(--w-display) 0.8125rem/1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.starcount .star { width: 0.9375rem; height: 0.9375rem; }
+.menu .roundbtn { gap: 0.875rem; }
 .bubble .ic { width: 0.8rem; height: 0.8rem; }
 
 /* Play */
@@ -219,7 +224,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .sheet .actions .split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
 .sheet .minor { display: flex; justify-content: center; gap: var(--s5); }
 .iconbtn.round { width: 3.25rem; height: 3.25rem; }
-.sheet.result { margin: auto var(--s3); border-radius: 2rem; align-self: center; padding-top: 0; overflow: visible; }
+.sheet.result { width: min(calc(100% - 2 * var(--s3)), 28rem); margin: auto var(--s3); border-radius: 2rem; align-self: center; padding-top: 0; overflow: visible; }
 .sheet.result h2 { margin-top: -1.375rem; font-size: 1.75rem; }
 .bigstars { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: var(--s1); padding-top: var(--s2); }
 .bigstars .star { width: 4.25rem; height: 4.25rem; background: #0000001f; filter: drop-shadow(0 3px 0 #00000026); }
@@ -253,6 +258,9 @@ button:disabled { opacity: 0.5; cursor: default; }
 .listscreen > .topbar { position: sticky; top: 0; z-index: 5; background: linear-gradient(180deg, #0b1d33d0, #0b1d3300); }
 .chapters { display: flex; flex-direction: column; gap: var(--s5); padding: var(--s4) var(--s4) var(--s7); max-width: 64rem; width: 100%; margin: 0 auto; }
 .mapscreen .chapters { max-width: 26rem; }
+/* The chapter ribbon stays pinned under the header while its chapter scrolls (every size). */
+.mapscreen { --bar-h: 4.375rem; }
+.mapscreen .ribbon { position: sticky; top: calc(var(--bar-h) + var(--s1)); z-index: 4; }
 .ribbon { position: relative; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 0.125rem; margin: var(--s4) auto var(--s3); padding: 0.625rem 3.25rem 0.75rem 2rem; border-radius: 1rem; background: linear-gradient(180deg, var(--ribbon-hi), var(--ribbon) 55%); box-shadow: 0 0.3125rem 0 var(--ribbon-edge), 0 10px 20px #0005; color: #fff; text-shadow: 0 2px 0 #0003; text-align: center; width: fit-content; max-width: 100%; }
 .ribbon small { font: 800 0.6875rem/1 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.9; }
 .ribbon > span:not(.seal) { font: var(--w-display) 1.25rem/1.1 var(--font-display); }
@@ -265,7 +273,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .lvlbtn .stars { position: absolute; bottom: -0.75rem; gap: 0; filter: drop-shadow(0 1px 0 var(--star-edge)); }
 .lvlbtn .stars .star { width: 0.95rem; height: 0.95rem; background: #ffffff70; }
 .lvlbtn .stars .star.on { background: radial-gradient(circle at 45% 35%, var(--star-hi), var(--star) 55%, var(--star-lo)); }
-.lvlbtn.locked { background: #ffffff1f; color: var(--scene-ink-2); box-shadow: inset 0 0 0 2.5px #ffffff38; }
+.lvlbtn.locked { opacity: 1; background: radial-gradient(circle at 40% 30%, var(--node-locked-hi), var(--node-locked) 70%); color: var(--scene-ink); box-shadow: inset 0 0 0 2.5px var(--node-locked-edge), 0 4px 10px #0005; }
+.lvlbtn.locked .ic { width: 1.25rem; height: 1.25rem; opacity: 0.85; }
 .lvlbtn.current { z-index: 1; width: 4.75rem; height: 4.75rem; margin: -2.375rem 0 0 -2.375rem; font-size: 1.75rem; color: var(--cta-ink); background: linear-gradient(180deg, var(--cta-hi), var(--cta) 62%); box-shadow: 0 0 0 3px var(--btn-rim), 0 var(--lip) 0 3px var(--cta-edge), 0 0 0 0.6rem #ffffff30, 0 calc(var(--lip) + 8px) 16px #0006; animation: beckon 1.4s ease-in-out infinite; }
 @keyframes beckon { 50% { box-shadow: 0 0 0 3px var(--btn-rim), 0 var(--lip) 0 3px var(--cta-edge), 0 0 0 1rem #ffffff18, 0 calc(var(--lip) + 8px) 16px #0006; } }
 /* Docks level marker: one dot per exit colour, on top of the node. */
@@ -314,6 +323,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   /* --side-gap (set from the tray's real width) pulls both panels in to the tray on wide screens. */
   .play-screen .hud { transform: translateX(var(--side-gap, 0px)); }
   .play-screen .controls, .play-screen .keys { transform: translateX(calc(var(--side-gap, 0px) * -1)); }
+  .mapscreen .chapters { max-width: 34rem; }
   .finishes { grid-template-columns: repeat(4, 1fr); }
   .finishes.themes { grid-template-columns: repeat(2, minmax(0, 16rem)); }
   .sheet { border-radius: 1.75rem; align-self: center; }
@@ -328,6 +338,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 @media (orientation: landscape) and (max-height: 520px) {
   html { font-size: 14px; }
   .topbar { min-height: 3rem; padding-top: var(--s1); padding-bottom: var(--s1); }
+  .mapscreen { --bar-h: 3.5rem; }
   .logo { font-size: 3.25rem; }
   .menu .btn.play { min-height: 4rem; font-size: 1.75rem; }
   .play-screen .keys { display: none; }
@@ -351,3 +362,14 @@ button:disabled { opacity: 0.5; cursor: default; }
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   .screen { animation: fade 1ms; }
 }
+
+/* Boot: logo and a small spinner while the portal SDK loads (up to its 5 s limit). The spinner fades in late so a
+   normal start does not flash it. */
+.boot { align-items: center; justify-content: center; gap: var(--s6); }
+.boot .spinner { width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 0.3125rem solid var(--scene-chip-edge); border-top-color: var(--cta); animation: spin 0.9s linear infinite, fade-in 300ms 400ms both; }
+@keyframes fade-in { from { opacity: 0; } }
+/* Title preview in Noir for players who do not own it yet: the board of the cover, with a small caption. */
+.title-screen .stage[data-theme] { padding-bottom: 3rem; }
+.title-screen .stage .tease { position: absolute; left: 50%; bottom: var(--s2); transform: translateX(-50%); white-space: nowrap; }
+.tease { display: inline-flex; align-items: center; gap: var(--s1); padding: 0.25rem 0.75rem; border-radius: 1rem; background: var(--scene-chip); box-shadow: inset 0 0 0 2px var(--scene-chip-edge); font: 800 0.75rem/1.2 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--scene-ink-2); text-shadow: var(--text-lift); }
+.tease .ic { width: 0.95rem; height: 0.95rem; }

@@ -178,3 +178,11 @@ Přístavy jsou na začátku oddechové (par 8–22 proti 17–35 u Cesty) a od 
 
 ### Kontroly
 - lint a typecheck OK, unit 50/50, e2e 20/20 (E2E_PORT=43815), build a oba CG buildy se zipy.
+
+## Drobnosti z finální kritiky (19. 12., větev `polish/final-critic`)
+- Mapa: stuha kapitoly zůstává přilepená pod hlavičkou na všech velikostech, zamčené úrovně jsou plné tmavomodré kameny se světlým okrajem, stezka je o kousek výraznější a na šířku je sloupec mapy širší (34 rem).
+- Tlačítko Úrovně: součet hvězd je tmavý štítek se zlatou hvězdou na spodní hraně tlačítka, ne oranžová bublina v rohu. Ukáže se až od první hvězdy. Panel výsledku má na telefonu boční okraj 12 px.
+- Načítání: než odpoví SDK (nejvýš 5 s), je vidět logo a malý spinner. Spinner se objeví až po 400 ms, takže běžný start nebliká.
+- Obálka vs. hra: dokud hráč Noir nevlastní, ukázková deska na titulu hraje malý přístav (d2) v Noir s popiskem „Deska Noir · v Kolekci“. Zbytek obrazovky i hra zůstávají v Ateliéru. Obálky jsem neměnil.
+- Kapitola 1: odloženo na verzi 1.1. Bez nového generování úrovní to levně nejde. Rozhodnout podle metrik z CG.
+- Kontroly: lint, typecheck, unit 62/62, e2e 29/29 (E2E_PORT=44717), build, oba CG buildy a zipy.

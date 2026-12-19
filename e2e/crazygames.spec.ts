@@ -48,7 +48,11 @@ test('an SDK script that never loads still opens the game (local fallback after 
   // The request is never answered, so the page never fires "load".
   await page.route(SDK_URL, () => {})
   await page.goto('/', { waitUntil: 'domcontentloaded' })
+  // While the game waits for the SDK the player sees the logo and a spinner, not an empty scene.
+  await expect(page.locator('.boot .logo')).toBeVisible()
+  await expect(page.locator('.boot .spinner')).toBeVisible()
   await expect(page.locator('[data-action="continue"]')).toBeVisible({ timeout: 10_000 })
+  await expect(page.locator('.boot')).toHaveCount(0)
   await page.locator('[data-action="continue"]').click()
   await expect(page.locator('[data-name]')).toHaveText('Level 1')
 })

@@ -49,6 +49,7 @@ import {
   pauseSheet,
   playScreen,
   resultSheet,
+  scene,
   settingsSheet,
   titleScreen,
   toast,
@@ -188,17 +189,22 @@ function showTitle(): void {
     dailySolved: settled,
     dailyLabel: progress.daily.last === today() ? t('solvedToday', { h: hoursToNextDaily() }) : settled ? t('dailyClaimed') : streak > 0 ? t('streakDays', { n: streak }) : t('streakNone'),
     streak,
+    tease: noirTease(),
   })
   void runDemo()
 }
+
+/** The cover shows a Noir dock yard: until the player owns Noir, the title preview plays a small dock in Noir. */
+const noirTease = () => !progress.themes.includes('noir')
+const TEASE_LEVEL = 'd2'
 
 /** The title tray plays a short level by itself, so the screen moves and shows the rule. */
 async function runDemo(): Promise<void> {
   const token = ++demoToken
   const host = app.querySelector<HTMLElement>('[data-demo]')
   if (!host) return
-  const level = LEVELS[3] ?? LEVELS[0]
-  host.replaceChildren()
+  const level = (noirTease() ? LEVELS.find((l) => l.id === TEASE_LEVEL) : undefined) ?? LEVELS[3] ?? LEVELS[0]
+  host.querySelector('.tray')?.remove()
   const view = new BoardView(host, null)
   demoView = view
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -884,6 +890,8 @@ document.addEventListener('visibilitychange', () => {
 })
 
 async function boot(): Promise<void> {
+  // The portal SDK may take up to its time limit: show the logo and a spinner instead of an empty scene.
+  app.innerHTML = `<main class="screen boot" aria-busy="true">${scene()}<h1 class="logo"><span>Lock</span><em>stone</em></h1><div class="spinner" role="progressbar" aria-label="${t('loading')}"></div></main>`
   await platform.init()
   applySettings()
   sound.setPortalMute(platform.forcedMute())
