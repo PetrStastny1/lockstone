@@ -536,11 +536,17 @@ async function requestHint(): Promise<void> {
   const free = p.track !== 'daily' && hasFreeHint(progress, freeHintKey(p.level))
   const banked = !free && progress.bankedHints > 0
   if (!free && !banked && progress.coins < hintPrice(1)) {
-    if (platform.adsEnabled) openSheet(hintSheet(progress.coins, true))
+    if (platform.adsEnabled) openVideoHint()
     else showToast(t('noCoins'))
     return
   }
   await runHint(free ? 'free' : banked ? 'banked' : 'coins')
+}
+
+/** The rewarded-video offer is never shown during active play: gameplay stops when the sheet opens. */
+function openVideoHint(): void {
+  if (play?.started && !play.done) platform.gameplayStop()
+  openSheet(hintSheet(progress.coins, true))
 }
 
 /** Shows the hint on the current board and takes its price. True when the hint was shown. */
@@ -566,7 +572,7 @@ async function runHint(paidWith: 'coins' | 'video' | 'free' | 'banked'): Promise
   if (paidWith === 'coins') {
     const price = hintPrice(result.path.length)
     if (progress.coins < price) {
-      if (platform.adsEnabled) openSheet(hintSheet(progress.coins, true))
+      if (platform.adsEnabled) openVideoHint()
       else showToast(t('noCoins'))
       return false
     }
@@ -840,7 +846,8 @@ app.addEventListener('click', (event) => {
   }
 })
 
-document.addEventListener('pointerdown', () => sound.unlock(), { capture: true })
+// iOS resumes Web Audio only inside touchend or click (CrazyGames technical requirements).
+for (const type of ['pointerdown', 'touchend', 'click'] as const) document.addEventListener(type, () => sound.unlock(), { capture: true })
 document.addEventListener('keydown', (event) => {
   sound.unlock()
   if (screen !== 'play' || !play) return
@@ -866,7 +873,7 @@ document.addEventListener('keydown', (event) => {
     doRestart()
   } else if (k === 'h') {
     void requestHint()
-  } else if (k === 'Escape' || k === 'p') {
+  } else if (k === 'p') {
     if (play.started && !play.done) platform.gameplayStop()
     openSheet(pauseSheet(progress))
   }
@@ -884,15 +891,12 @@ window.addEventListener('resize', () => {
   }
   if (screen === 'title') demoView?.fit()
 })
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && play?.started && !play.done) platform.gameplayStop()
-  else if (!document.hidden && play?.started && !play.done && !document.querySelector('[data-layer]')) platform.gameplayStart()
-})
 
 async function boot(): Promise<void> {
   // The portal SDK may take up to its time limit: show the logo and a spinner instead of an empty scene.
   app.innerHTML = `<main class="screen boot" aria-busy="true">${scene()}<h1 class="logo"><span>Lock</span><em>stone</em></h1><div class="spinner" role="progressbar" aria-label="${t('loading')}"></div></main>`
   await platform.init()
+  platform.loadingStart()
   applySettings()
   sound.setPortalMute(platform.forcedMute())
   platform.onForcedMuteChange((muted) => sound.setPortalMute(muted))

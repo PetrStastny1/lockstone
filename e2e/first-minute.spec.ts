@@ -151,17 +151,17 @@ async function openById(page: Page, id: string): Promise<void> {
   await page.locator(`[data-action="open"][data-id="${id}"]`).click()
 }
 
-test('Docks are part of the campaign: level 9 is the first dock with its one-line tip, no separate mode anywhere', async ({ page }) => {
-  await seed(page, save({ stars: cleared(journeyIds.slice(0, 7)) }))
+test('Docks are part of the campaign: level 5 is the first dock with its one-line tip, no separate mode anywhere', async ({ page }) => {
+  await seed(page, save({ stars: cleared(journeyIds.slice(0, 3)) }))
   await expect(page.locator('[data-action="docks"]')).toHaveCount(0)
   await page.locator('[data-action="continue"]').click()
-  await expect(page.locator('[data-name]')).toHaveText('Level 8')
-  await solveByTaps(page, all.find((l) => l.id === 'j8')! as unknown as L)
+  await expect(page.locator('[data-name]')).toHaveText('Level 4')
+  await solveByTaps(page, all.find((l) => l.id === 'j4')! as unknown as L)
   const sheet = page.locator('[data-layer] .sheet')
   await expect(sheet.locator('[data-action="next"]')).toBeFocused()
   await expect(sheet.locator('[data-action="docks"]')).toHaveCount(0)
   await page.keyboard.press('Enter')
-  await expect(page.locator('[data-name]')).toHaveText('Level 9')
+  await expect(page.locator('[data-name]')).toHaveText('Level 5')
   await expect(page.locator('.tip')).toContainText('Fill each coloured lane from its exit')
   await expect(page.locator('.exit')).toHaveCount(2)
   await expect(page.locator('.lanes')).toHaveCount(0)
@@ -170,9 +170,9 @@ test('Docks are part of the campaign: level 9 is the first dock with its one-lin
   await page.locator('[data-layer] [data-action="levels"]').click()
   await expect(page.locator('[data-action="tab"]')).toHaveCount(0)
   const dock = page.locator('[data-action="open"][data-id="d1"]')
-  await expect(dock).toHaveText(/^9/)
+  await expect(dock).toHaveText(/^5/)
   await expect(dock.locator('.dockmark i')).toHaveCount(2)
-  await expect(dock).toHaveAttribute('aria-label', 'Level 9 · Docks')
+  await expect(dock).toHaveAttribute('aria-label', 'Level 5 · Docks')
 })
 
 test('a version 2 save with Journey and Docks progress keeps every star and every open level', async ({ page }) => {

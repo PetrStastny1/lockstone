@@ -11,6 +11,7 @@ export interface Platform {
   /** The portal asks the game to stay silent (overrides the game's own sound settings). */
   forcedMute(): boolean
   onForcedMuteChange(listener: (muted: boolean) => void): void
+  loadingStart(): void
   loadingStop(): void
   gameplayStart(): void
   gameplayStop(): void

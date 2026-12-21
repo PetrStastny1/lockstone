@@ -19,6 +19,7 @@ window.CrazyGames = { SDK: {
     gameplayStart: () => __cg.calls.push('start'),
     gameplayStop: () => __cg.calls.push('stop'),
     loadingStart: () => {},
+    loadingStart: () => {},
     loadingStop: () => {},
     happytime: () => {},
     settings: { muteAudio: false },
@@ -57,7 +58,7 @@ test('an SDK script that never loads still opens the game (local fallback after 
   await expect(page.locator('[data-name]')).toHaveText('Level 1')
 })
 
-test('gameplay starts again whenever the pause sheet is dismissed: Resume, Escape, backdrop and Restart', async ({ page }) => {
+test('gameplay starts again whenever the pause sheet is dismissed: Resume, P then Escape, backdrop and Restart', async ({ page }) => {
   await withFakeSdk(page)
   // Level 2: level 1 is won by its first tap.
   await page.locator('[data-action="continue"]').click()
@@ -72,7 +73,8 @@ test('gameplay starts again whenever the pause sheet is dismissed: Resume, Escap
   const layer = page.locator('[data-layer]')
   await page.locator('[data-action="pause"]').click()
   await layer.locator('.btn.primary[data-action="close"]').click()
-  await page.keyboard.press('Escape')
+  // P pauses (Escape is left to the browser's fullscreen); Escape still closes the sheet.
+  await page.keyboard.press('p')
   await expect(layer).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(layer).toHaveCount(0)

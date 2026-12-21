@@ -2,8 +2,8 @@
 // and checked by src/content/levels.test.ts against the shipped order.
 import type { Level } from '../game/logic/rules.ts'
 
-/** The first dock comes right after this Journey level (the lock rule and a first ordering decision are learned). */
-export const FIRST_DOCK_AFTER = 8
+/** The first dock comes right after this Journey level: the cover shows the colourful docks, so a new player meets one within the first minutes (QA gate 2026-12-21). */
+export const FIRST_DOCK_AFTER = 4
 
 /**
  * Journey order stays as built (chapters of 15 = one new idea each). Dock k (0-based) follows Journey level

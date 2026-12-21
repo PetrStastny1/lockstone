@@ -10,6 +10,7 @@ export function localPlatform(): Platform {
     device: () => null,
     forcedMute: () => false,
     onForcedMuteChange: () => {},
+    loadingStart: () => {},
     loadingStop: () => {},
     gameplayStart: () => {},
     gameplayStop: () => {},

@@ -134,6 +134,9 @@ export function crazyGamesPlatform(
     onForcedMuteChange: (listener) => {
       muteListeners.push(listener)
     },
+    loadingStart: () => {
+      if (usable()) sdk?.game.loadingStart()
+    },
     loadingStop: () => {
       if (usable()) sdk?.game.loadingStop()
     },

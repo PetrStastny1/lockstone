@@ -255,7 +255,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 /* Level map: chapter ribbons and a winding trail of round level nodes */
 .listscreen { overflow-y: auto; scroll-behavior: smooth; }
-.listscreen > .topbar { position: sticky; top: 0; z-index: 5; background: linear-gradient(180deg, #0b1d33d0, #0b1d3300); }
+.listscreen > .topbar { position: sticky; top: 0; z-index: 6; background: linear-gradient(180deg, #0b1d33 0%, #0b1d33 82%, #0b1d3300 100%); }
 .chapters { display: flex; flex-direction: column; gap: var(--s5); padding: var(--s4) var(--s4) var(--s7); max-width: 64rem; width: 100%; margin: 0 auto; }
 .mapscreen .chapters { max-width: 26rem; }
 /* The chapter ribbon stays pinned under the header while its chapter scrolls (every size). */
@@ -344,6 +344,19 @@ button:disabled { opacity: 0.5; cursor: default; }
   .play-screen .keys { display: none; }
   .sheet { max-height: 96dvh; padding: var(--s4) var(--s5); gap: var(--s3); }
   .sheet.result h2 { margin-top: 0; }
+  /* Phone on its side: Next with Replay and Map beside it, pause actions in one row, so nothing sits under the edge. */
+  .sheet.result { width: min(calc(100% - 2 * var(--s3)), 34rem); }
+  .sheet.result .actions { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; }
+  .sheet.result .actions .btn.big { flex: 1 1 12rem; min-height: 3.25rem; font-size: 1.5rem; }
+  .sheet.result .actions .btn.video { flex: 1 1 100%; }
+  .sheet.result .minor { gap: var(--s3); }
+  .coinwin { font-size: 1.625rem; }
+  .coinwin .coin { width: 1.875rem; height: 1.875rem; }
+  .sheet:not(.result) { width: min(calc(100% - 2 * var(--s3)), 44rem); }
+  .sheet:not(.result) .actions { flex-direction: row; align-items: stretch; }
+  .sheet:not(.result) .actions .split { display: contents; }
+  .sheet:not(.result) .actions > .btn, .sheet:not(.result) .actions .split > .btn { flex: 1 1 0; min-width: 0; }
+  .sheet:not(.result) .actions > .btn.primary { flex-grow: 1.6; }
   .bigstars .star { width: 3rem; height: 3rem; }
   .bigstars .star:nth-of-type(2) { width: 4rem; height: 4rem; }
   .ctl { width: 3.25rem; height: 3.25rem; }
@@ -373,3 +386,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 .title-screen .stage .tease { position: absolute; left: 50%; bottom: var(--s2); transform: translateX(-50%); white-space: nowrap; }
 .tease { display: inline-flex; align-items: center; gap: var(--s1); padding: 0.25rem 0.75rem; border-radius: 1rem; background: var(--scene-chip); box-shadow: inset 0 0 0 2px var(--scene-chip-edge); font: 800 0.75rem/1.2 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--scene-ink-2); text-shadow: var(--text-lift); }
 .tease .ic { width: 0.95rem; height: 0.95rem; }
+
+/* With the controls beside the board (landscape and desktop) a toast covers the level title, never the board. */
+@media (orientation: landscape) { .toast { bottom: auto; top: calc(0.5rem + env(safe-area-inset-top)); } }
